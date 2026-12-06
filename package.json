@@ -13,6 +13,8 @@
     "assess": "node --env-file=.env src/assess.ts",
     "build:abi": "node scripts/build-abi.ts",
     "cycle": "node --env-file=.env src/cycle.ts",
+    "settle": "node --env-file=.env src/settle.ts",
+    "cosign": "node --env-file=.env scripts/cosign.ts",
     "test": "node --test 'src/**/*.test.ts'",
     "typecheck": "tsc -p ."
   },

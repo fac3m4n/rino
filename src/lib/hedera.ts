@@ -44,6 +44,16 @@ export function operatorKey(): PrivateKey {
   return PrivateKey.fromStringECDSA(requireEnv("HEDERA_PRIVATE_KEY").replace(/^0x/, ""));
 }
 
+export function agentKey(): PrivateKey {
+  return PrivateKey.fromStringECDSA(requireEnv("AGENT_PRIVATE_KEY").replace(/^0x/, ""));
+}
+
+/** The agent acts from its operating account; it holds one of the vault's three keys. */
+export function agentClient(): Client {
+  if (requireEnv("HEDERA_NETWORK") !== "testnet") throw new Error("Refusing to run outside testnet");
+  return Client.forTestnet().setOperator(requireEnv("OPERATING_ACCOUNT_ID"), agentKey()).setDefaultMaxTransactionFee(new Hbar(20));
+}
+
 export function operatorClient(): Client {
   if (requireEnv("HEDERA_NETWORK") !== "testnet") throw new Error("Refusing to run outside testnet");
   // Fees are priced in USD; at low testnet HBAR prices the SDK default cap is too small for file uploads.
@@ -105,14 +115,14 @@ export async function mirror<T>(path: string): Promise<T> {
 export type SimResult = { ok: true; result: Hex } | { ok: false; status: number; error: string };
 
 /** Transient simulation through the mirror node's /api/v1/contracts/call. */
-export async function simulate(params: { from?: Hex; to: Hex; data: Hex; value?: bigint; gas?: number; block?: string }): Promise<SimResult> {
+export async function simulate(params: { from?: Hex; to: Hex; data: Hex; value?: bigint; gas?: number; block?: string; estimate?: boolean }): Promise<SimResult> {
   const res = await fetch(`${MIRROR}/api/v1/contracts/call`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       block: params.block ?? "latest",
       data: params.data,
-      estimate: false,
+      estimate: params.estimate ?? false,
       from: params.from,
       to: params.to,
       gas: params.gas ?? 3_000_000,
