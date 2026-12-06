@@ -1,0 +1,21 @@
+{
+  "name": "Rino demo DAO treasury",
+  "allowlist": {
+    "0.0.15058": "WHBAR",
+    "0.0.5449": "USDC"
+  },
+  "allocation": {
+    "targetHbarShare": 0.6,
+    "bandPct": 10
+  },
+  "limits": {
+    "minFreshOracles": 2,
+    "maxOracleSpreadBps": 150,
+    "maxPremiumDriftBps": 300,
+    "maxPriceImpactBps": 100,
+    "maxRoundTripLossBps": 120,
+    "lpShockPct": 5,
+    "maxLpShockLossBps": 300,
+    "autoExecuteMaxHbar": 20
+  }
+}

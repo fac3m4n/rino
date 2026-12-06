@@ -10,6 +10,8 @@
     "create-signer": "node --env-file=.env scripts/create-signer-account.ts",
     "bootstrap": "node --env-file=.env scripts/bootstrap.ts",
     "observe": "node --env-file=.env src/observe.ts",
+    "assess": "node --env-file=.env src/assess.ts",
+    "build:abi": "node scripts/build-abi.ts",
     "test": "node --test 'src/**/*.test.ts'"
   },
   "dependencies": {

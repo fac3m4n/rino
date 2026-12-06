@@ -1,0 +1,7 @@
+{
+  "kind": "swap",
+  "tokenIn": "HBAR",
+  "tokenOut": "0.0.5449",
+  "amountIn": "1000000000",
+  "rationale": "Move 10 HBAR into USDC to bring the HBAR share toward the 60% target."
+}

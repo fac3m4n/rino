@@ -20,6 +20,9 @@ broadcast/
 artifacts/
 typechain-types/
 
+# Runtime state (premium baseline, caches)
+data/
+
 # Local backups and OS files
 skills-backup-*.tar.gz
 .DS_Store

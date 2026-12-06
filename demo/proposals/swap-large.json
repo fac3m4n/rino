@@ -1,0 +1,7 @@
+{
+  "kind": "swap",
+  "tokenIn": "HBAR",
+  "tokenOut": "0.0.5449",
+  "amountIn": "4000000000",
+  "rationale": "Rebalance 40 HBAR into USDC in one step after the HBAR share drifted far above target."
+}
