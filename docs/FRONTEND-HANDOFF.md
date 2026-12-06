@@ -11,8 +11,10 @@ Redesign `web/` so Rino looks and feels like a polished product for the ETHGloba
 
 ## State of play
 
+- Live: https://rino-nine.vercel.app (the submission URL). Redeploy after the redesign with `npm run build:vercel && vercel deploy --prebuilt --prod` (the repo is already linked to the `rino` Vercel project).
 - Working dashboard: Vite + React 19 + Tailwind v4 in `web/`, ~870 lines. Screens and data all live.
-- API: `src/server.ts` (Node `http`, no framework) serves `/api/*` and the built dashboard from `web/dist`. The typed client is `web/src/api.ts`; treat both as the contract.
+- API: `src/api/router.ts` (Node `http`, no framework) is the contract, served locally by `src/server.ts` and on Vercel by `src/vercel.ts`. The typed client is `web/src/api.ts`. The backend is stateless: decision documents and pending approvals are read back from HCS.
+- Spending actions (`POST /api/cycle`, `/api/demo/side-by-side`, `/api/settle`) need the `x-rino-admin` header when `ADMIN_TOKEN` is set (`/api/config` → `actionsNeedToken`). `web/src/api.ts` prompts for it once on a 401 and keeps it in `localStorage`; the redesign should replace the `prompt()` with a proper dialog. Locally `ADMIN_TOKEN` is unset, so no token is needed; the live token is `VERCEL_ADMIN_TOKEN` in the root `.env`.
 - Wallet: HashPack over Hedera WalletConnect in `web/src/wallet.ts`, lazy-loaded (it's ~3 MB). The co-sign flow: server builds and freezes a `ScheduleSignTransaction` → wallet signs and submits → dashboard calls `/api/settle`. Keep this flow intact.
 - Run locally: `npm run serve` (API + built UI on :8787) and `npm run web:dev` (Vite on :5173, proxies `/api`). Rebuild for `serve` with `npm run web:build`.
 - Not yet verified by a human: the real HashPack co-signature click. The signer account is `0.0.11762956` (its key is in the root `.env` as `SIGNER_PRIVATE_KEY` for HashPack import).
@@ -47,14 +49,19 @@ Redesign `web/` so Rino looks and feels like a polished product for the ETHGloba
 - Every on-chain artifact should keep a HashScan link; judges verify there.
 - Running a cycle with "act" or side-by-side spends testnet funds and writes to HCS; fine to use while designing, but don't loop it.
 
+## Decided
+
+- **Component library: shadcn/ui.** Initialise it in `web/` (`npx shadcn@latest init` from that directory; it's an existing Vite + Tailwind v4 project, so let the CLI detect it) and compose the dashboard from its components: `Card`, `Badge`, `Table`, `Tabs`, `Alert`, `Dialog`, `Tooltip`, `Progress`, `Skeleton`, `Empty`, `Chart`, toasts. Add only the components you use. Replace the hand-rolled primitives in `web/src/components/ui.tsx`.
+- **Brand: the logo** at `web/public/logo.png` (512 px; source copy `docs/assets/rino-logo.png`): a white geometric rhino on a rounded blue square. Brand blue is `#2C50D4`; map it to shadcn's `--primary` (with a readable `--primary-foreground`, white works) and use it for the primary action and focus rings, not as a page wash. Icons are already wired in `web/index.html` (`favicon-32.png`, `icon-192.png`, `apple-touch-icon.png`, `theme-color`, `og:image`). The current header shows `icon-192.png` next to the wordmark.
+
 ## Open decisions for the next agent
 
-- Visual identity (name mark, colour, type). Current theme is plain zinc/sky dark mode.
-- Whether to add a component library (e.g. shadcn/ui) or stay with hand-rolled Tailwind. Prefer the smallest dependency set.
+- Typography and whether to keep dark mode only (the demo video records in dark mode today).
 - Whether to add a "Demo mode" layout that walks the video's script step by step.
 
 ## Skills to use
 
+- `shadcn` (`.agents/skills/shadcn/SKILL.md`): read it first and follow its rules (semantic tokens, `gap-*` not `space-*`, full `Card` composition, `Badge`/`Alert`/`Empty`/`Skeleton` instead of custom markup). The `shadcn` MCP server (`.cursor/mcp.json`) searches registries and component docs.
 - `senior-frontend` (component structure, bundle size, accessibility).
 - `content-humanizer` for UI copy.
 - `demo-video` / `video-beat-board` afterwards, for recording the walkthrough at 1440×900.
@@ -63,4 +70,4 @@ Redesign `web/` so Rino looks and feels like a polished product for the ETHGloba
 
 - Repo: https://github.com/fac3m4n/rino (branch `main`).
 - Live testnet entities and evidence links: [`README.md` → "What it does, on testnet, today"](../README.md#what-it-does-on-testnet-today).
-- Screenshot of the current dashboard: run `npm run serve` and open http://localhost:8787.
+- Current dashboard: https://rino-nine.vercel.app, or run `npm run serve` and open http://localhost:8787.
