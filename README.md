@@ -21,6 +21,7 @@ Built for ETHGlobal Agentic Markets, Hedera track **🧠 Smartest DeFi Agent**. 
 | Large move: Strategist wanted 41.86 HBAR, Critic shrank it to 35.58, a human co-signed the schedule, Rino re-checked prices and swapped | [schedule `0.0.11763706`](https://hashscan.io/testnet/schedule/0.0.11763706), [HCS #6](https://hashscan.io/testnet/topic/0.0.11763295/message/6) |
 | Trap demo: a no-risk-layer agent bought STICKY and its sell-back reverted; Rino denied the same proposal | [stuck sell tx](https://hashscan.io/testnet/transaction/0.0.11764071@1796569092.544972005), [HCS #11–12](https://hashscan.io/testnet/topic/0.0.11763295) |
 | Probe harness used for simulations | [`0.0.11763227`](https://hashscan.io/testnet/contract/0.0.11763227) |
+| HCS-14 agent identities (Strategist, Risk, Critic, Executor) registered on the audit topic; the Executor's UAID is the operating account memo | [HCS #14–17](https://hashscan.io/testnet/topic/0.0.11763295), [memo tx](https://hashscan.io/testnet/transaction/0.0.11763291@1796570800.801256663) |
 
 The treasury went from 100% HBAR to 64.6%, inside its 60% ± 10 target band, through two committee decisions.
 
@@ -42,7 +43,11 @@ Every cycle (`npm run cycle`, or "Decide & act" in the dashboard):
    - **Small move:** pull from the vault via the allowance, rebuild the SaucerSwap call with a fresh minimum output, simulate it from the operating account, execute only if the call hash matches the simulated one, return proceeds to the vault.
    - **Liquidity:** pull HBAR and USDC, mint a WHBAR/USDC position through SaucerSwap's position manager, return unused funds; the LP NFT stays with the operating account.
    - **Large move:** create a scheduled vault transfer signed by the agent's key. It runs only after a human co-signs (HashPack in the dashboard). `settle` then re-checks prices and swaps, or returns the funds if the move no longer passes.
-6. **Audit.** Decision, approval and execution messages go to the HCS topic with hashes of the full snapshot, receipt and decision documents.
+6. **Audit.** Decision, approval and execution messages go to the HCS topic with hashes of the full snapshot, receipt and decision documents, signed (`by`) with the [HCS-14](https://hol.org/docs/standards/hcs-14/) identities of the agents that produced them.
+
+### Agent identity (HCS-14)
+
+Each agent has a deterministic Universal Agent ID (`uaid:aid:…`): a SHA-384 hash of its canonical fields (registry `rino`, name, version, protocol, its CAIP-10 account `hedera:testnet:0.0.11763291`, and HCS-14 skill codes). `npm run register-agents` publishes those fields as `rino.identity.v1` messages, so anyone can recompute each ID, and writes the Executor's UAID into the operating account memo. The implementation ([`src/identity/hcs14.ts`](src/identity/hcs14.ts)) is dependency-free and tested against vectors from HOL's `@hashgraphonline/standards-sdk`.
 
 **Design principle:** LLM proposes, simulation verifies, code disposes. Models never hold keys or build transactions.
 
@@ -96,6 +101,7 @@ npm run create-signer             # human co-signer account (import its key into
 node scripts/spike/01-deploy-harness.ts   # probe harness: deploy, associate WHBAR/USDC, stock it
 node scripts/top-up-harness.ts 50 10      # more WHBAR + USDC so mid-size trades rehearse at full size
 npm run bootstrap                 # vault, operating account, allowance, HCS topic
+npm run register-agents           # HCS-14 identities for the four agents
 
 npm run web:build && npm run serve   # dashboard + API on http://localhost:8787
 ```
@@ -117,7 +123,8 @@ node scripts/fixtures/demo-actors.ts         # naive agent account + fake USDC
 | `npm run cycle [-- --post \| --execute \| --proposal file.json]` | One committee round; log to HCS; act |
 | `npm run settle` | Finish co-signed moves |
 | `npm run cosign -- <scheduleId>` | Script co-signature (HashPack does this in the dashboard) |
-| `npm test` / `npm run typecheck` | 18 unit tests / TypeScript |
+| `npm run register-agents` | Register HCS-14 agent identities (idempotent) |
+| `npm test` / `npm run typecheck` | 21 unit tests / TypeScript |
 
 ---
 
@@ -129,7 +136,8 @@ node scripts/fixtures/demo-actors.ts         # naive agent account + fake USDC
 - **Simulation limits.** The probe harness must hold and be associated with every token it probes; large trades are rehearsed at a smaller size and the receipt says so. SaucerSwap's LP NFT mint can't be simulated, so liquidity is rehearsed at the pool directly.
 - **Demo fixtures are ours.** STICKY (15% fee, freeze key, renamed "Sticky Yield" for the demo), its pool, the fake USDC and the naive agent were created by this project to demonstrate traps safely.
 - **Liquidity execution** works for small moves ([position #574](https://hashscan.io/testnet/transaction/0.0.11763291@1796569468.876607182)); the position manager's NFT mint can't be simulated, so it relies on the pool-level rehearsal. The Critic has rejected tiny positions where SaucerSwap's ~1 HBAR mint fee would eat 22% of the deposit.
-- **Not built yet:** co-signed liquidity moves, x402 data purchases, HCS-14 agent identity.
+- **HCS-14 note:** the SDK serialises canonical fields skills-first, unlike the lexicographic order in the spec text; Rino follows the SDK so its UAIDs match HOL tooling.
+- **Not built yet:** co-signed liquidity moves, x402 data purchases.
 - **Lineage:** the simulate-before-signing idea comes from the author's earlier project [forked-reality](https://github.com/fac3m4n/forked-reality) (Ethereum Sepolia). Rino is new code built for this event.
 
 Full spec and spike results: [`HACKATHON-PRD.md`](HACKATHON-PRD.md).

@@ -21,6 +21,7 @@ Redesign `web/` so Rino looks and feels like a polished product for the ETHGloba
 
 | Component | Shows | API |
 |---|---|---|
+| `Agents.tsx` | The four agents' HCS-14 identities (name, role, skills, UAID) linked to their on-chain registration messages | `GET /api/config` (`agents`), `GET /api/timeline` |
 | `Treasury.tsx` | Vault, operating account + allowance, allocation bar vs target band, oracle prices, pool premium | `GET /api/snapshot`, `GET /api/config` |
 | `Approvals.tsx` | Pending co-signatures with the re-simulated outcome ("you receive ≈ X; exiting returns ≈ Y") and the HashPack button | `GET /api/approvals`, `POST /api/approvals/:id/sign-transaction`, `POST /api/settle` |
 | `SideBySide.tsx` | Same trap proposal run by a no-risk-layer agent and by Rino; naive gets stuck, Rino denies | `POST /api/demo/side-by-side` |
