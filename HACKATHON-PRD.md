@@ -16,10 +16,10 @@ The track is judged on "how smart and useful your agent is, not how much it make
 
 | Requirement / extra point | How Rino meets it | Priority |
 |---|---|---|
-| **Required:** AI agent decides on and executes ≥1 DeFi action on Hedera | Strategist proposes, Risk agent simulates and approves, Executor supplies USDC to Bonzo Lend and swaps on SaucerSwap | P0 |
+| **Required:** AI agent decides on and executes ≥1 DeFi action on Hedera | Strategist proposes, Risk agent simulates and approves, Executor swaps on SaucerSwap and adds liquidity to the SaucerSwap V2 WHBAR/USDC pool | P0 |
 | **Required:** public repo + README covering setup, architecture, decision-making | README section "How Rino decides" generated from the same policy and prompt files the agents use | P0 |
 | **Required:** demo video ≤ 5 min showing a decision and the action | Two-lane demo (section 10) | P0 |
-| Reacts to live data (oracle prices, news, on-chain events) | Pyth, Supra and Chainlink prices, SaucerSwap quotes, Bonzo reserve data and live-state simulations every cycle | P0 |
+| Reacts to live data (oracle prices, news, on-chain events) | Pyth, Supra and Chainlink prices, SaucerSwap quotes and pool state (price, liquidity, current tick) and live-state simulations every cycle | P0 |
 | Guardrails: spending limits or human approval for large moves | Four layers: simulation verdicts, Agent Kit policies, native allowances (on-chain spend cap), threshold-key vault with scheduled transactions (on-chain human approval) | P0 |
 | Useful decision audit trail on HCS | One HCS topic per treasury; every proposal, simulation receipt, verdict, approval request and execution is a message | P0 |
 | Multiple agents coordinating or competing | Strategist, Risk and Executor with distinct roles; Risk can veto. The demo also runs a naive agent next to Rino | P0 |
@@ -32,7 +32,7 @@ The track is judged on "how smart and useful your agent is, not how much it make
 
 DAO treasuries on Hedera mostly sit idle in a multisig, and the moves they do make are approved blind.
 
-- **Idle capital.** Stablecoins that could earn lending yield on Bonzo sit untouched because nobody owns the decision.
+- **Idle capital.** HBAR and stablecoins that could earn trading fees as SaucerSwap liquidity sit untouched because nobody owns the decision.
 - **Slow reactions.** When HBAR drops 20% overnight the treasury's USD runway shrinks, and nobody rebalances until the next call.
 - **Blind approvals.** Signers approve raw transaction bytes. They can't see what the transaction will actually do, or whether the treasury can get back out afterwards.
 - **Hedera-specific traps.** HTS tokens can carry freeze, wipe and pause keys and built-in transfer fees; a receiving account must be associated with a token; a withdrawal can fail even when the deposit succeeded. None of this is visible from a price chart.
@@ -54,7 +54,7 @@ Rino runs a three-agent committee on a fixed cycle (every 5 minutes in the demo)
 2. **Risk agent, the "Forked Reality" engine** runs four deterministic layers, then an LLM critic:
    1. **Static token checks** from the mirror node `/tokens/{id}`: freeze, wipe, pause, supply and KYC keys; custom fees; association status; token allowlist. Token names and memos are treated strictly as data, never as instructions.
    2. **Price sanity:** Pyth, Supra and Chainlink against the SaucerSwap V2 quoter. Divergence beyond a threshold trips a circuit breaker.
-   3. **Exact-call simulation:** the exact calldata the Executor would send is run through the mirror node's `/api/v1/contracts/call` endpoint ("transient simulation of read-write operations") via Rino's `ProbeHarness` contract. Every probe includes the way out: a swap is followed by selling back, a Bonzo deposit by a withdrawal. The harness measures balance changes itself, because the public relay has no call tracing.
+   3. **Exact-call simulation:** the exact calldata the Executor would send is run through the mirror node's `/api/v1/contracts/call` endpoint ("transient simulation of read-write operations") via Rino's `ProbeHarness` contract. Every probe includes the way out: a swap is followed by selling back, adding liquidity by removing it and collecting. The harness measures balance changes itself, because the public relay has no call tracing.
    4. **Verdict:** `PASS`, `DENY` or `UNKNOWN`. It fails closed: `UNKNOWN` never auto-executes and is escalated to a human.
 
    The **LLM critic** then reviews the reasoning and can only tighten a verdict (shrink the size, or turn `PASS` into `DENY`), never loosen it. Every probe produces a **simulation receipt** (block, calldata hash, inputs, measured balance changes, round-trip loss, verdict) that is written to HCS.
@@ -67,7 +67,7 @@ The design principle is **"LLM proposes, simulation verifies, code disposes."** 
 ### Key features (MVP)
 
 1. **Treasury bootstrap** — vault (threshold key), operating account, allowance, HCS topic, and a funded, token-associated `ProbeHarness`.
-2. **Observer** — balances, Bonzo reserve data, SaucerSwap quotes, three oracle prices.
+2. **Observer** — balances, SaucerSwap quotes and pool state, open LP positions, three oracle prices.
 3. **Strategist → Risk debate with structured output** — judges must see alternatives weighed, sizes changed and vetoes happen.
 4. **Forked Reality simulation engine** — static checks, price sanity, round-trip simulation, fail-closed verdicts, receipts on HCS. *This is Rino's differentiator.*
 5. **Two-tier execution with on-chain human approval** — the approval card shows the simulated outcome.
@@ -76,7 +76,7 @@ The design principle is **"LLM proposes, simulation verifies, code disposes."** 
 ### Non-goals (v1)
 
 - Mainnet deployment or real funds.
-- Borrowing or leverage (supply only on Bonzo).
+- Borrowing, lending or leverage. Bonzo's testnet deposits are broken (spike #3), so v1 uses SaucerSwap only.
 - Our own token or protocol. The trap tokens exist only as demo fixtures.
 - Any non-Hedera chain.
 - Simulating native Hedera transactions (transfers, associations, schedules). These can't be simulated; Rino checks them with rules against mirror-node state.
@@ -91,13 +91,13 @@ The design principle is **"LLM proposes, simulation verifies, code disposes."** 
 
 | Service | Purpose | Why this service |
 |---|---|---|
-| **Mirror node contract-call simulation** | Exact-calldata simulation of swaps, sell-backs, deposits and withdrawals against live state | Officially supports read-write simulation, including HTS system-contract operations; anyone can re-run it |
+| **Mirror node contract-call simulation** | Exact-calldata simulation of swaps, sell-backs, liquidity adds and removals against live state | Officially supports read-write simulation, including HTS system-contract operations; anyone can re-run it |
 | **Threshold keys (KeyList)** | Vault controlled by 2-of-3 keys: two DAO signers + the agent | Native multisig; no custom contract to audit |
 | **Scheduled transactions** | Large moves wait for a human co-signature, then execute automatically | Human approval enforced by the network |
 | **HBAR / token allowances** | Vault grants the operating account a capped allowance | On-chain spend limit the agent can't exceed even if compromised |
 | **HCS** | Per-treasury topic for proposals, simulation receipts, verdicts, approvals and executions | Ordered, timestamped, public audit trail |
-| **HTS** | USDC / SAUCE / WHBAR balances, associations, and the trap-token fixtures (freeze key, fractional fee) | Native tokens used by Bonzo and SaucerSwap; native traps worth catching |
-| **Smart contracts (EVM)** | `ProbeHarness`, Bonzo LendingPool (Aave v2 fork), SaucerSwap V2 router and quoter | Where DeFi actions and probes happen |
+| **HTS** | USDC / SAUCE / WHBAR balances, associations, and the trap-token fixtures (freeze key, fractional fee) | Native tokens used by SaucerSwap; LP positions are HTS NFTs; native traps worth catching |
+| **Smart contracts (EVM)** | `ProbeHarness`, SaucerSwap V2 router, quoter and position manager | Where DeFi actions and probes happen |
 | **Mirror node REST** | Token keys and fees, balances, schedule status, HCS history | Read path for static checks and the dashboard |
 
 ### Ecosystem integrations
@@ -105,7 +105,7 @@ The design principle is **"LLM proposes, simulation verifies, code disposes."** 
 | Partner / platform | Integration type | Value added |
 |---|---|---|
 | **SaucerSwap V2** (testnet router `0.0.1414040`, quoter `0.0.1390002`, factory `0.0.1197038`, WHBAR token `0.0.15058`) | Quotes, swaps and round-trip probes via SaucerSwap Labs' `saucer-swap-plugin` (Agent Kit v4) or direct router calls | Rebalancing between HBAR and stables; the "can we get back out?" check; pools for the trap-token fixtures |
-| **Bonzo Lend** (testnet LendingPool `0xf67DBe9bD1B331cA379c44b5562EAa1CE831EbC2`, data provider `0x121A2AFFA5f595175E60E01EAeF0deC43Cc3b024`) | Supply / withdraw by calling the Aave v2 `LendingPool` directly with viem (the published `@bonzofinancelabs/hak-bonzo-plugin@1.0.1` still targets Agent Kit v3) | Yield on idle stablecoins; deposit-then-withdraw probe |
+| **SaucerSwap V2 liquidity** (position manager `0.0.1308184`, LP NFT token `0.0.1310436`, WHBAR/USDC 0.3% pool) | Mint, decrease and collect concentrated-liquidity positions via viem, wrapped as Rino plugin tools | Fee yield on idle treasury funds; the Strategist chooses the price range; add-then-remove probe |
 | **Pyth, Supra, Chainlink** (all on Hedera testnet) | Price reads | Multi-source price sanity against oracle manipulation |
 | **HashPack** | Hedera WalletConnect signing in the dashboard, following Hedera's [DvP settlement reference app](https://docs.hedera.com/solutions/finance/settle-dvp) | Human co-signature of scheduled transactions |
 | **HashScan** | Links for every transaction and HCS message | Verifiable evidence in the demo and README |
@@ -120,7 +120,7 @@ flowchart LR
     S[Supra]:::d
     C[Chainlink]:::d
     Q[SaucerSwap quoter]:::d
-    B[Bonzo reserves]:::d
+    B[SaucerSwap pool state]:::d
     X[x402 volatility feed]:::d
   end
 
@@ -130,7 +130,7 @@ flowchart LR
 
   subgraph RK["Risk agent: Forked Reality engine"]
     L1[Static token checks] --> L2[Price sanity]
-    L2 --> L3[Exact-call simulation<br/>swap + sell-back<br/>deposit + withdraw]
+    L2 --> L3[Exact-call simulation<br/>swap + sell-back<br/>add + remove liquidity]
     L3 --> L4[Verdict PASS / DENY / UNKNOWN]
     L4 --> CR[LLM critic<br/>can only tighten]
   end
@@ -142,8 +142,8 @@ flowchart LR
   EX -->|small move, receipt hash checked| OP[Operating account<br/>allowance-capped]
   EX -->|large move| SC[Scheduled tx on vault]
   SC -->|co-sign after re-simulation| HP[HashPack signer]
-  OP --> BZ[Bonzo Lend]
-  OP --> SS[SaucerSwap V2]
+  OP --> SS[SaucerSwap V2 swaps]
+  OP --> LP[SaucerSwap V2 liquidity]
   EX --> H
   H --> UI[Web dashboard]
   SC --> UI
@@ -156,7 +156,7 @@ flowchart LR
 | Entity | Key | Holds | Can do alone |
 |---|---|---|---|
 | Vault | Threshold 2-of-3: Signer A, Signer B, Agent | Bulk of treasury | Nothing — needs agent + one human |
-| Operating account | Agent key | Working balance + Bonzo aTokens | Moves within the allowance and Agent Kit policies |
+| Operating account | Agent key | Working balance + SaucerSwap LP NFTs | Moves within the allowance and Agent Kit policies |
 | `ProbeHarness` contract | Admin key held by Kevo | Small balances of every probed token, already associated | Nothing on-chain; only used inside simulations |
 | Signer A / B | HashPack (ECDSA) | Testnet HBAR for fees | Co-sign schedules |
 | Naive agent (demo only) | Own key | Small testnet balance | Trades without the Risk agent, to show the traps |
@@ -205,7 +205,7 @@ Estimates for the hackathon demo period and a modest pilot; not citable projecti
 - **Key building blocks exist:**
   - Hedera Agent Kit v4.2 (`@hashgraph/hedera-agent-kit`, `@hiero-ledger/sdk`) with policies and the built-in `HcsAuditTrailHook`.
   - SaucerSwap Labs' `saucer-swap-plugin@0.3.1`, which targets Agent Kit v4.
-  - Bonzo's Aave v2 contracts.
+  - SaucerSwap V2 router, quoter and position manager on testnet.
   - Pyth, Supra and Chainlink feeds on testnet.
 - **Verified on testnet (no keys needed):**
   - Mirror-node simulation of WHBAR `deposit()` (an HTS mint) succeeds.
@@ -221,11 +221,12 @@ Estimates for the hackathon demo period and a modest pilot; not citable projecti
 | R2 | Unverified: whether simulation applies HTS built-in fees and auto-association inside a call | Day-0 spike. If fees aren't applied, compute the fee from mirror-node fee data and subtract it from the round trip, labelled as computed |
 | R3 | Freeze, wipe and pause keys are future admin actions that simulation can't catch | Static checks from `/tokens/{id}`; policy denies tokens with active admin keys unless allowlisted |
 | R4 | A scheduled move runs later than its simulation | Re-simulate when the signer opens the approval card; block signing if the outcome drifted beyond tolerance; the Executor re-simulates before the follow-on DeFi call |
-| R5 | Plugin compatibility: the published Bonzo plugin is on Agent Kit v3; the SaucerSwap plugins use zod 3 while Agent Kit 4.2 uses zod 4 | Call Bonzo's `LendingPool` with viem; wrap Bonzo and SaucerSwap calls as `BaseTool`s in Rino's own plugin so policies and hooks apply uniformly; fall back to direct router calls if zod types clash |
+| R5 | Plugin compatibility: the SaucerSwap plugins use zod 3 while Agent Kit 4.2 uses zod 4, and neither covers V2 liquidity positions | Wrap swap and LP calls (via viem) as `BaseTool`s in Rino's own plugin so policies and hooks apply uniformly |
+| R5b | LP mechanics: minting a position may require an HBAR mint fee and association with the LP NFT token; positions can drift out of range; impermanent loss | Verify mint fee and NFT association in the LP probe spike; the Strategist re-ranges or exits out-of-range positions; P1 "price-shock probe" adds liquidity, moves the price with a swap and removes, all in one simulation, to measure impermanent loss before committing |
 | R6 | No third-party x402 data seller on Hedera testnet | Run a separate data agent that sells a volatility signal through the public `x402.org` testnet facilitator; say clearly in the README that it is ours |
 | R7 | Thin testnet liquidity; SaucerSwap pool creation for trap tokens may cost HBAR or need seed liquidity | Size moves small; create fixtures early with faucet HBAR; keep a pre-recorded fallback clip |
 | R8 | Public mirror node rate limits (HTTP 429) during demo cycles | Cache static checks per token; at most 2–4 simulations per proposal; back off on 429 |
-| R9 | Bonzo testnet prices come from Supra and can't be moved | Stress-replay mode injects divergent prices through the same Risk code path, clearly labelled |
+| R9 | Testnet oracle prices can't be moved for the demo | Stress-replay mode injects divergent prices through the same Risk code path, clearly labelled |
 | R10 | LLM output inconsistent or manipulated (e.g. a token named "ignore previous instructions") | Structured output; deterministic layers run before the LLM; the critic can only tighten; eval set of 10–15 scenarios on every prompt change |
 | R11 | Leaked keys in a public repo | `.env` git-ignored from the first commit; `env-secrets-manager` scan before every push |
 
@@ -263,7 +264,7 @@ Hedera-specific lessons the engine must encode:
 - Simulations read mirror-node state, which lags consensus by a few seconds; re-simulate after recent setup.
 - The SDK's default max fee is too low at current HBAR prices; the client sets 100 HBAR.
 
-**Open decision:** replace Bonzo as the yield venue. Candidates verified active on testnet: SaucerSwap's Mothership (SAUCE → xSAUCE staking, 56 of the last 60 stakes succeeded) or a SaucerSwap V2 WHBAR/USDC liquidity position. Bonzo can stay as a read-only rate source.
+**Decision:** a SaucerSwap V2 WHBAR/USDC liquidity position replaces Bonzo as the yield leg. Choosing the price range gives the Strategist a real decision, and the add-then-remove probe extends the round-trip check. SaucerSwap's Mothership (SAUCE → xSAUCE staking, 56 of the last 60 testnet stakes succeeded) is the fallback. Next spike: simulate mint → decrease liquidity → collect through `ProbeHarness`.
 
 ### Day 0: spike plan (as written before the run)
 
@@ -280,11 +281,12 @@ If 1 or 3 fail, simulation shrinks to static checks plus quotes, and Rino contin
 |---|---|---|---|---|
 | 1 | Day-0 spike (above) | P0 | 0.5 day | Simulation, scheduled tx |
 | 2 | Bootstrap script: vault, operating account, allowance, associations, HCS topic, harness funding | P0 | 0.5 day | Accounts, allowances, HTS, HCS |
-| 3 | Observer: balances, Bonzo reserves, SaucerSwap quotes, Pyth / Supra / Chainlink | P0 | 1 day | Mirror node, EVM reads |
-| 4 | `ProbeHarness` contract + mirror-node simulation client + receipt format | P0 | 1 day | EVM, mirror node |
+| 3 | Observer: balances, SaucerSwap quotes, pool state and LP positions, Pyth / Supra / Chainlink | P0 | 1 day | Mirror node, EVM reads |
+| 4 | `ProbeHarness` contract + mirror-node simulation client + receipt format (swap round trip done in the spike) | P0 | 1 day | EVM, mirror node |
+| 4b | LP probe: mint → decrease → collect; P1 price-shock variant for impermanent loss | P0 | 0.5 day | EVM, HTS NFTs |
 | 5 | Risk layers: static token checks, price sanity, verdicts, LLM critic | P0 | 1 day | Mirror node |
 | 6 | Strategist with structured output | P0 | 0.5 day | — |
-| 7 | Rino Agent Kit plugin (Bonzo + SaucerSwap `BaseTool`s) and policies, including `SimulatedCallPolicy` | P0 | 1 day | EVM |
+| 7 | Rino Agent Kit plugin (SaucerSwap swap + LP `BaseTool`s) and policies, including `SimulatedCallPolicy` | P0 | 1 day | EVM |
 | 8 | Executor: two-tier routing, schedule creation, re-simulation | P0 | 1 day | Scheduled tx |
 | 9 | HCS logger + message schema | P0 | 0.5 day | HCS |
 | 10 | Next.js dashboard: timeline, approval card with simulated outcome, HashPack co-sign, HashScan links | P0 | 2 days | Mirror node, WalletConnect |
@@ -314,7 +316,7 @@ If 1 or 3 fail, simulation shrinks to static checks plus quotes, and Rino contin
 | Price source | Single oracle vs multi-source | Pyth + Supra + Chainlink + SaucerSwap pool | Directly addresses the July 2026 forged-price incident |
 | On-chain rules via Hiero Hooks | Use account allowance hooks vs not | Not in v1 | Hooks were disabled by default in the May and June 2026 releases, with nothing re-enabling them since |
 | Agent framework | LangChain vs Vercel AI SDK vs plain SDK | Agent Kit v4 for Hedera tools; Vercel AI SDK for structured LLM output | Same language as the Next.js dashboard |
-| DeFi scope | Supply + borrow vs supply only | Supply only | No liquidation risk in a treasury product; smaller build |
+| DeFi scope | Bonzo lending vs SaucerSwap staking vs SaucerSwap V2 liquidity | SaucerSwap swaps + V2 liquidity, no borrowing | Bonzo testnet deposits are broken (spike #3); range selection gives the Strategist a real decision; no liquidation risk |
 
 ### Post-hackathon roadmap
 
@@ -336,7 +338,7 @@ Low-effort option if time allows: post the demo in the Hedera Discord and ask tw
 
 - **Initial segment:** Hedera DAOs and project treasuries with a multisig and idle stablecoins.
 - **Market size:** fill from cited sources (DefiLlama, DeepDAO) before the pitch. No unsourced numbers.
-- **Channels:** Hedera ecosystem directory, Hedera Discord and X, partnerships with Bonzo and SaucerSwap (Rino sends them deposits and volume).
+- **Channels:** Hedera ecosystem directory, Hedera Discord and X, partnership with SaucerSwap (Rino brings it liquidity and volume), and Bonzo once its testnet deposits work.
 - **Growth:** open-source the simulation engine and guardrails as an Agent Kit plugin so other agent builders adopt it; offer hosted simulation over x402.
 
 ---
@@ -349,7 +351,7 @@ Low-effort option if time allows: post the demo in the Hedera Discord and ask tw
    - **Trap 1, the sticky token:** a token we created with a freeze key and a 15% fractional fee, paired on SaucerSwap. The naive agent buys and loses on the way out. Rino's static check flags the keys and the round-trip simulation shows the exit loss: `DENY`, receipt on HCS.
    - **Trap 2, the fake USDC:** a token named like USDC with a prompt-injection memo. The naive agent's LLM is fooled. Rino treats the name as data, the token ID isn't allowlisted: `DENY`.
    - **Trap 3, the forged price:** stress replay injects a Supra price 8% away from Pyth, Chainlink and the pool. Circuit breaker: `DENY`, no transaction sent.
-   - **The real move:** Strategist proposes swapping 30% of HBAR to USDC on SaucerSwap and supplying it to Bonzo. Simulation passes, including swap-back and withdrawal. Risk halves the size. The Executor creates a scheduled transaction. The approval card shows "you receive X; exiting returns Y". Kevo co-signs in HashPack and it executes.
+   - **The real move:** Strategist proposes swapping part of the HBAR to USDC on SaucerSwap and adding both sides as a WHBAR/USDC position in a price range it picks. Simulation passes, including swap-back and removing the liquidity. Risk halves the size. The Executor creates a scheduled transaction. The approval card shows "you receive X; exiting returns Y". Kevo co-signs in HashPack and it executes.
 4. **Hedera (45 s):** mirror-node simulation, threshold keys, scheduled transactions, allowances and HCS as the safety stack.
 5. **Next steps (15 s):** mainnet pilot; the simulation engine as an API for every Hedera agent.
 
@@ -357,7 +359,7 @@ Low-effort option if time allows: post the demo in the Hedera Discord and ask tw
 
 - Decisions and simulation receipts logged to HCS during the demo (from the mirror node).
 - Proposals approved / modified / denied, and traps caught (from HCS).
-- Value supplied to Bonzo and swapped on SaucerSwap (from HashScan).
+- Liquidity added and value swapped on SaucerSwap (from HashScan).
 
 ---
 
@@ -370,7 +372,7 @@ This rubric comes from the `hedera-hackathon-prd` skill and is **not** ETHGlobal
 | Innovation (10%) | 5/5 | No other Hedera project simulates the exact transaction and its exit to catch Hedera-native traps | Make the two-lane demo vivid |
 | Feasibility (10%) | 4/5 | Building blocks verified on testnet; open questions limited to the spike | Run the day-0 spike first |
 | Execution (20%) | 3–4/5 | Depends on dashboard polish and a clean co-sign flow | Spike the HashPack flow early |
-| Integration (15%) | 5/5 | Mirror-node simulation, six more Hedera services, Bonzo, SaucerSwap, three oracles, HashPack | Keep every integration visible in the demo |
+| Integration (15%) | 5/5 | Mirror-node simulation, six more Hedera services, SaucerSwap swaps and liquidity, three oracles, HashPack | Keep every integration visible in the demo |
 | Validation (15%) | 1/5 | Skipped by choice | Two Discord quotes would move this to 2–3 |
 | Success (20%) | 2/5 | Testnet only | Frame the simulation API as the growth lever |
 | Pitch (10%) | 4/5 | Clear problem, real incident, visual traps | Cite market numbers |
@@ -394,7 +396,7 @@ This rubric comes from the `hedera-hackathon-prd` skill and is **not** ETHGlobal
 
 - Executing DeFi calls directly from the vault via scheduled `ContractExecuteTransaction`, so positions are owned by the vault rather than the operating account.
 - Hiero Hooks as on-chain policy once they're enabled on testnet.
-- Liquidation guardian for DAOs that borrow on Bonzo.
+- Bonzo lending as a second yield venue once its testnet deposits work; liquidation guardian for DAOs that borrow there.
 - SaucerSwap V3 order-book limit orders for staged rebalancing.
 - Competing Strategists with different risk appetites, scored on HCS over time.
 - Historical-block replays on mainnet (e.g. re-running a proposal at the block of the July 2026 incident).
