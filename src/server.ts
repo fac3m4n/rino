@@ -3,7 +3,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, join, normalize } from "node:path";
 import { AccountId, ScheduleSignTransaction, TransactionId } from "@hiero-ledger/sdk";
 import { listPending, runCycle, settlePending } from "./actions.ts";
-import { MIRROR, requireEnv } from "./lib/hedera.ts";
+import { postAudit } from "./audit/hcs.ts";
+import { agentClient, MIRROR, requireEnv } from "./lib/hedera.ts";
+import { runNaive } from "./naive.ts";
 import { observe, type TreasurySnapshot } from "./observer/snapshot.ts";
 import { loadPolicy } from "./policy.ts";
 import { assess } from "./risk/assess.ts";
@@ -170,6 +172,30 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     snapshotCache = null;
     const { result, ...rest } = outcome;
     return send(res, 200, { ...rest, decision: { ...result.decision, hash: result.decisionHash }, receipt: result.receipt });
+  }
+  if (method === "POST" && url.pathname === "/api/demo/side-by-side") {
+    const body = await readBody(req);
+    if (typeof body.proposal !== "string" || !demoProposals().includes(body.proposal)) return send(res, 400, { error: "Unknown demo proposal" });
+    const proposal = JSON.parse(readFileSync(`demo/proposals/${body.proposal}.json`, "utf8")) as Proposal;
+    const { rino, naive } = await exclusive(async () => {
+      const rinoOutcome = await runCycle({ execute: true, proposal });
+      const naiveOutcome = await runNaive(proposal);
+      const client = agentClient();
+      try {
+        await postAudit(client, {
+          type: "rino.demo.naive.v1",
+          at: new Date().toISOString(),
+          decision: rinoOutcome.result.decisionHash,
+          naive: { executed: naiveOutcome.decision.execute, steps: naiveOutcome.steps.map((s) => `${s.step}:${s.ok ? "ok" : "failed"}`), stuck: naiveOutcome.stuck },
+        });
+      } finally {
+        client.close();
+      }
+      return { rino: rinoOutcome, naive: naiveOutcome };
+    });
+    snapshotCache = null;
+    const { result, ...rest } = rino;
+    return send(res, 200, { rino: { ...rest, decision: { ...result.decision, hash: result.decisionHash }, receipt: result.receipt }, naive });
   }
   if (method === "POST" && url.pathname === "/api/settle") {
     const outcomes = await exclusive(() => settlePending());
