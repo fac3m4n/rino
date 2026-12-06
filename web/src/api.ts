@@ -1,4 +1,4 @@
-/** Minimal client for the Rino API (src/server.ts). Types mirror only what the dashboard reads. */
+/** Minimal client for the Rino API (src/api/router.ts). Types mirror only what the dashboard reads. */
 
 export type Check = { layer: string; name: string; status: "pass" | "warn" | "fail" | "unknown"; detail: string };
 export type Link = { label: string; url: string };
@@ -15,8 +15,12 @@ export type Config = {
   harnessId: string;
   policy: { name: string; allocation: { targetHbarShare: number; bandPct: number }; limits: Record<string, number> };
   demoProposals: string[];
+  proposals: Record<string, Proposal>;
+  tokens: Record<string, TokenLabel>;
   agents: AgentIdentity[];
 };
+
+export type TokenLabel = { symbol: string; name: string; decimals: number; allowlisted: boolean };
 
 export type AgentIdentity = {
   role: "strategist" | "risk" | "critic" | "executor";
@@ -86,22 +90,33 @@ export type SettleOutcome = { scheduleId: string; status: string; detail: string
 
 const TOKEN_KEY = "rino-admin-token";
 
+let askForToken: (retry: boolean) => Promise<string | null> = async () => null;
+
+/** The dashboard registers a dialog that resolves with the entered token, or null if cancelled. */
+export function onAdminTokenNeeded(handler: (retry: boolean) => Promise<string | null>) {
+  askForToken = handler;
+}
+
 /** Actions that spend testnet funds need the deployment's admin token; read-only views never do. */
-async function request<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, attempt = 0): Promise<T> {
   const token = localStorage.getItem(TOKEN_KEY);
   const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(token ? { "x-rino-admin": token } : {}), ...init?.headers } });
-  const body = await res.json();
-  if (res.status === 401 && !retried) {
-    const entered = window.prompt("This action spends testnet funds. Enter the admin token for this deployment:");
+  const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  if (res.status === 401) {
+    localStorage.removeItem(TOKEN_KEY);
+    const entered = attempt < 3 ? await askForToken(attempt > 0) : null;
     if (entered) {
       localStorage.setItem(TOKEN_KEY, entered.trim());
-      return request<T>(path, init, true);
+      return request<T>(path, init, attempt + 1);
     }
+    throw Object.assign(new Error("Cancelled: this action needs the admin token"), { cancelled: true });
   }
-  if (res.status === 401) localStorage.removeItem(TOKEN_KEY);
   if (!res.ok) throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
   return body as T;
 }
+
+/** True when the user dismissed the admin token dialog; callers reset quietly instead of showing an error. */
+export const isCancelled = (err: unknown) => Boolean((err as { cancelled?: boolean })?.cancelled);
 
 export const api = {
   config: () => request<Config>("/api/config"),

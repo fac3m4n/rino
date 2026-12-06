@@ -33,7 +33,7 @@ The treasury went from 100% HBAR to 64.6%, inside its 60% ± 10 target band, thr
 
 ## How Rino decides
 
-Every cycle (`npm run cycle`, or "Decide & act" in the dashboard):
+Every cycle (`npm run cycle`, or "Decide and act" in the dashboard):
 
 1. **Observe.** Vault and operating balances, remaining allowance, the SaucerSwap V2 WHBAR/USDC pool, quotes at the sizes the Strategist will consider, and HBAR/USD from Supra and Chainlink (Pyth when your plan is entitled). The snapshot is hashed.
 2. **Strategist (LLM).** Reads only numbers (no on-chain free text, so token names can't inject instructions) plus the DAO policy, weighs 2–4 options including "hold", and picks one with numeric reasoning. Prompt: [`prompts/strategist.md`](prompts/strategist.md).
