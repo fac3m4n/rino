@@ -1,26 +1,29 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dataDir } from "../lib/hedera.ts";
 import type { TreasurySnapshot } from "../observer/snapshot.ts";
 import type { TreasuryPolicy } from "../policy.ts";
 import type { Check } from "./types.ts";
-
-const BASELINE_PATH = "data/premium-baseline.json";
 
 export type PremiumBaseline = { premium: number; recordedAt: string; network: string };
 
 /**
  * Testnet pools aren't anchored to real prices, so the pool/oracle premium is compared with a recorded
  * baseline instead of 1. A sudden drift in either the pool or the oracles is what the breaker catches.
+ * PREMIUM_BASELINE pins it on hosts without persistent disk, where a fresh recording would hide drift.
  */
 export function loadOrRecordBaseline(snapshot: TreasurySnapshot): PremiumBaseline | null {
   if (snapshot.network === "mainnet") return { premium: 1, recordedAt: snapshot.takenAt, network: "mainnet" };
-  if (existsSync(BASELINE_PATH)) {
-    const stored = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as PremiumBaseline;
+  const pinned = Number(process.env.PREMIUM_BASELINE);
+  if (pinned > 0) return { premium: pinned, recordedAt: "PREMIUM_BASELINE", network: snapshot.network };
+  const path = `${dataDir()}/premium-baseline.json`;
+  if (existsSync(path)) {
+    const stored = JSON.parse(readFileSync(path, "utf8")) as PremiumBaseline;
     if (stored.network === snapshot.network) return stored;
   }
   if (snapshot.derived.poolPremium === null) return null;
   const baseline = { premium: snapshot.derived.poolPremium, recordedAt: snapshot.takenAt, network: snapshot.network };
-  mkdirSync("data", { recursive: true });
-  writeFileSync(BASELINE_PATH, `${JSON.stringify(baseline, null, 2)}\n`);
+  mkdirSync(dataDir(), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(baseline, null, 2)}\n`);
   return baseline;
 }
 

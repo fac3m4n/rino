@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { TopicMessageSubmitTransaction, type Client } from "@hiero-ledger/sdk";
 import { agentAids } from "../identity/agents.ts";
-import { requireEnv } from "../lib/hedera.ts";
+import { dataDir, requireEnv } from "../lib/hedera.ts";
 
 export type AuditMessage = { type: `rino.${string}.v1`; at: string } & Record<string, unknown>;
 
@@ -19,7 +19,7 @@ export async function postAudit(client: Client, message: AuditMessage): Promise<
 }
 
 export function saveArtifact(kind: string, hash: string, value: unknown): string {
-  const dir = `data/${kind}`;
+  const dir = `${dataDir()}/${kind}`;
   mkdirSync(dir, { recursive: true });
   const path = `${dir}/${hash}.json`;
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);

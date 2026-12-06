@@ -22,6 +22,11 @@ export const BONZO = {
   dataProvider: "0x121A2AFFA5f595175E60E01EAeF0deC43Cc3b024",
 } as const;
 
+/** Local working state (artifacts, baseline). Serverless hosts point this at a writable temp dir. */
+export function dataDir(): string {
+  return process.env.RINO_DATA_DIR || "data";
+}
+
 export function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not set in .env`);

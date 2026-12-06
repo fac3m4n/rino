@@ -1,11 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { hashscanTopicMessage, postAudit, saveArtifact } from "./audit/hcs.ts";
 import { decisionMessage } from "./audit/messages.ts";
+import { postDecisionDocument, readTopic } from "./audit/topic.ts";
 import { runCommittee, type CommitteeResult } from "./committee.ts";
 import { executeAddLiquidity } from "./executor/liquidity.ts";
 import { requestApproval, type PendingApproval } from "./executor/schedule.ts";
 import { executeSmallSwap, returnToVault, type Step } from "./executor/swap.ts";
-import { agentClient, hashscanTx, mirror } from "./lib/hedera.ts";
+import { agentClient, dataDir, hashscanTx, mirror } from "./lib/hedera.ts";
 import { observe } from "./observer/snapshot.ts";
 import { loadPolicy } from "./policy.ts";
 import { assess } from "./risk/assess.ts";
@@ -35,6 +36,7 @@ export async function runCycle(opts: { post?: boolean; execute?: boolean; propos
   try {
     const logged = await postAudit(client, decisionMessage(result));
     outcome.logged = { label: `HCS #${logged.sequence}`, url: hashscanTopicMessage(logged.topicId, logged.sequence) };
+    await postDecisionDocument(client, decisionHash, receipt.hash, { decision: { ...decision, hash: decisionHash }, receipt });
 
     const { proposal, verdict, requiresHuman } = decision;
     if (!opts.execute || verdict !== "PASS" || proposal.kind === "hold") return outcome;
@@ -65,7 +67,8 @@ export async function runCycle(opts: { post?: boolean; execute?: boolean; propos
 
     if (requiresHuman) {
       const pending = await requestApproval(client, proposal, decisionHash);
-      const msg = await postAudit(client, { type: "rino.approval.v1", at: new Date().toISOString(), decision: decisionHash, schedule: pending.scheduleId, token: pending.tokenId, amount: pending.amount });
+      // The proposal rides along so pending approvals can be rebuilt from HCS alone (no server storage).
+      const msg = await postAudit(client, { type: "rino.approval.v1", at: new Date().toISOString(), decision: decisionHash, schedule: pending.scheduleId, token: pending.tokenId, amount: pending.amount, proposal: { ...proposal, rationale: "" } });
       return {
         ...outcome,
         action: "awaiting_cosign",
@@ -118,14 +121,36 @@ export async function runCycle(opts: { post?: boolean; execute?: boolean; propos
 type Schedule = { executed_timestamp: string | null; deleted: boolean; expiration_time: string | null; signatures: unknown[] };
 export type PendingStatus = PendingApproval & { status: "waiting" | "executed" | "deleted"; signatures: number };
 
-const PENDING_DIR = "data/pending";
-
+/**
+ * Approvals not yet settled, rebuilt from HCS: approval messages minus schedules that already have an
+ * execution message. Local files from older runs are merged in so nothing in flight is lost.
+ */
 export async function listPending(): Promise<PendingStatus[]> {
-  if (!existsSync(PENDING_DIR)) return [];
-  const files = readdirSync(PENDING_DIR).filter((f) => f.endsWith(".json"));
+  const entries = await readTopic();
+  const settled = new Set(entries.filter((e) => e.body?.type === "rino.execution.v1" && e.body.schedule).map((e) => String(e.body!.schedule)));
+  const open = new Map<string, PendingApproval>();
+  for (const e of entries) {
+    const b = e.body;
+    if (b?.type !== "rino.approval.v1" || !b.proposal || settled.has(String(b.schedule))) continue;
+    open.set(String(b.schedule), {
+      scheduleId: String(b.schedule),
+      txId: "",
+      decisionHash: String(b.decision),
+      proposal: b.proposal as Proposal,
+      tokenId: String(b.token),
+      amount: String(b.amount),
+      createdAt: String(b.at),
+    });
+  }
+  const dir = `${dataDir()}/pending`;
+  if (existsSync(dir)) {
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+      const local = JSON.parse(readFileSync(`${dir}/${file}`, "utf8")) as PendingApproval;
+      if (!settled.has(local.scheduleId) && !open.has(local.scheduleId)) open.set(local.scheduleId, local);
+    }
+  }
   return Promise.all(
-    files.map(async (file) => {
-      const pending = JSON.parse(readFileSync(`${PENDING_DIR}/${file}`, "utf8")) as PendingApproval;
+    [...open.values()].map(async (pending) => {
       const schedule = await mirror<Schedule>(`/api/v1/schedules/${pending.scheduleId}`);
       const status = schedule.executed_timestamp ? "executed" : schedule.deleted ? "deleted" : "waiting";
       return { ...pending, status, signatures: schedule.signatures.length };
@@ -169,9 +194,8 @@ export async function settlePending(): Promise<SettleOutcome[]> {
         detail = `Re-check returned ${receipt.verdict}; released funds sent back to the vault`;
       }
       saveArtifact("receipts", receipt.hash, receipt);
+      // This execution message is also what marks the schedule as settled for listPending().
       const logged = await postAudit(client, { type: "rino.execution.v1", at: new Date().toISOString(), decision: pending.decisionHash, schedule: pending.scheduleId, recheck: receipt.hash, ...message, steps });
-      mkdirSync("data/settled", { recursive: true });
-      renameSync(`${PENDING_DIR}/${pending.scheduleId}.json`, `data/settled/${pending.scheduleId}.json`);
       outcomes.push({
         scheduleId: pending.scheduleId,
         status: String(message.status),
