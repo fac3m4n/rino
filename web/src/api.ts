@@ -84,9 +84,21 @@ export type SideBySide = {
 export type TimelineEntry = { sequence: number; consensusAt: string; chunks: number; url: string; body: Record<string, unknown> | null; raw?: string };
 export type SettleOutcome = { scheduleId: string; status: string; detail: string; links: Link[] };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
+const TOKEN_KEY = "rino-admin-token";
+
+/** Actions that spend testnet funds need the deployment's admin token; read-only views never do. */
+async function request<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(token ? { "x-rino-admin": token } : {}), ...init?.headers } });
   const body = await res.json();
+  if (res.status === 401 && !retried) {
+    const entered = window.prompt("This action spends testnet funds. Enter the admin token for this deployment:");
+    if (entered) {
+      localStorage.setItem(TOKEN_KEY, entered.trim());
+      return request<T>(path, init, true);
+    }
+  }
+  if (res.status === 401) localStorage.removeItem(TOKEN_KEY);
   if (!res.ok) throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
   return body as T;
 }
