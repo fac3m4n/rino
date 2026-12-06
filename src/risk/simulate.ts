@@ -53,7 +53,7 @@ async function findPoolFee(tokenA: string, tokenB: string): Promise<number | nul
 async function quote(path: Hex, amountIn: bigint): Promise<bigint | null> {
   const sim = await simulate({ to: toAddress(SAUCERSWAP.quoterV2), data: encodeFunctionData({ abi: quoterAbi, functionName: "quoteExactInput", args: [path, amountIn] }) });
   if (!sim.ok) return null;
-  return (decodeFunctionResult({ abi: quoterAbi, functionName: "quoteExactInput", data: sim.result }) as readonly [bigint])[0];
+  return decodeFunctionResult({ abi: quoterAbi, functionName: "quoteExactInput", data: sim.result })[0];
 }
 
 const path = (a: string, fee: number, b: string): Hex => encodePacked(["address", "uint24", "address"], [toAddress(a), fee, toAddress(b)]);
