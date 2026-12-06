@@ -4,6 +4,7 @@ import { extname, join, normalize } from "node:path";
 import { AccountId, ScheduleSignTransaction, TransactionId } from "@hiero-ledger/sdk";
 import { listPending, runCycle, settlePending } from "./actions.ts";
 import { postAudit } from "./audit/hcs.ts";
+import { agentIdentities, SKILL_NAMES } from "./identity/agents.ts";
 import { agentClient, MIRROR, requireEnv } from "./lib/hedera.ts";
 import { runNaive } from "./naive.ts";
 import { observe, type TreasurySnapshot } from "./observer/snapshot.ts";
@@ -138,6 +139,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       harnessId: requireEnv("HARNESS_CONTRACT_ID"),
       policy: loadPolicy(),
       demoProposals: demoProposals(),
+      agents: agentIdentities().map((a) => ({ ...a, skillNames: a.canonical.skills.map((s) => SKILL_NAMES[s] ?? String(s)) })),
     });
   }
   if (method === "GET" && url.pathname === "/api/snapshot") return send(res, 200, await cachedSnapshot(url.searchParams.has("fresh") ? 0 : 10_000));

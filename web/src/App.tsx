@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Approval, type Config, type Snapshot, type TimelineEntry } from "./api";
+import { Agents } from "./components/Agents";
 import { Approvals } from "./components/Approvals";
 import { Controls } from "./components/Controls";
 import { SideBySide } from "./components/SideBySide";
@@ -82,6 +83,7 @@ export function App() {
       {error && <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>}
 
       <Treasury snapshot={snapshot} config={config} />
+      <Agents agents={config.agents} timeline={timeline} />
       <Approvals approvals={approvals} wallet={wallet} account={account} onChanged={() => refresh(true)} />
       <SideBySide proposals={config.demoProposals} onRan={() => refresh(true)} />
       <div className="grid gap-4 lg:grid-cols-2">

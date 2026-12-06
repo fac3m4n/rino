@@ -47,6 +47,16 @@ function Summary({ body, swap }: { body: Body; swap?: SwapRef }) {
       </span>
     );
   }
+  if (type === "rino.identity.v1") {
+    const canonical = body.canonical as { name: string } | undefined;
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        <Badge tone="blue">HCS-14 identity</Badge>
+        <span className="text-zinc-300">{canonical?.name ?? String(body.role)}</span>
+        <span className="font-mono text-xs text-zinc-500">{String(body.uaid).slice(0, 30)}…</span>
+      </span>
+    );
+  }
   if (type === "rino.demo.naive.v1") {
     const naive = body.naive as { steps: string[]; stuck: { amount: string } | null };
     return (

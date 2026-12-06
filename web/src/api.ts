@@ -15,6 +15,16 @@ export type Config = {
   harnessId: string;
   policy: { name: string; allocation: { targetHbarShare: number; bandPct: number }; limits: Record<string, number> };
   demoProposals: string[];
+  agents: AgentIdentity[];
+};
+
+export type AgentIdentity = {
+  role: "strategist" | "risk" | "critic" | "executor";
+  uaid: string;
+  aid: string;
+  description: string;
+  skillNames: string[];
+  canonical: { registry: string; name: string; version: string; protocol: string; nativeId: string; skills: number[] };
 };
 
 export type OracleReading = { source: string; pair: string; price: number | null; ageSec: number | null; fresh: boolean; error?: string };
