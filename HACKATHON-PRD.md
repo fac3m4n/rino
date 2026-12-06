@@ -222,7 +222,7 @@ Estimates for the hackathon demo period and a modest pilot; not citable projecti
 | R3 | Freeze, wipe and pause keys are future admin actions that simulation can't catch | Static checks from `/tokens/{id}`; policy denies tokens with active admin keys unless allowlisted |
 | R4 | A scheduled move runs later than its simulation | Re-simulate when the signer opens the approval card; block signing if the outcome drifted beyond tolerance; the Executor re-simulates before the follow-on DeFi call |
 | R5 | Plugin compatibility: the SaucerSwap plugins use zod 3 while Agent Kit 4.2 uses zod 4, and neither covers V2 liquidity positions | Wrap swap and LP calls (via viem) as `BaseTool`s in Rino's own plugin so policies and hooks apply uniformly |
-| R5b | LP mechanics: minting a position may require an HBAR mint fee and association with the LP NFT token; positions can drift out of range; impermanent loss | Verify mint fee and NFT association in the LP probe spike; the Strategist re-ranges or exits out-of-range positions; P1 "price-shock probe" adds liquidity, moves the price with a swap and removes, all in one simulation, to measure impermanent loss before committing |
+| R5b | LP mechanics: the HBAR mint fee is kept in full if overpaid; the operating account must associate the LP NFT token; positions drift out of range; impermanent loss; the LP NFT mint itself can't be simulated | Pay the exact fee plus a tiny margin; associate the LP NFT in bootstrap; the Strategist re-ranges or exits out-of-range positions; the pool-level price-shock probe (proven in spike #5) measures position-vs-hold before committing; the NFT step is covered by static checks |
 | R6 | No third-party x402 data seller on Hedera testnet | Run a separate data agent that sells a volatility signal through the public `x402.org` testnet facilitator; say clearly in the README that it is ours |
 | R7 | Thin testnet liquidity; SaucerSwap pool creation for trap tokens may cost HBAR or need seed liquidity | Size moves small; create fixtures early with faucet HBAR; keep a pre-recorded fallback clip |
 | R8 | Public mirror node rate limits (HTTP 429) during demo cycles | Cache static checks per token; at most 2–4 simulations per proposal; back off on 429 |
@@ -256,6 +256,7 @@ Estimates for the hackathon demo period and a modest pilot; not citable projecti
 | 2 | Does simulation apply HTS custom fees? | **Yes.** STICKY (`0.0.11763094`, 15% fractional fee, freeze key): a simulated 100-token transfer credits 85. Fee-skimming tokens are caught by simulation alone. |
 | 3 | Bonzo deposit then withdraw | **Blocked.** Bonzo's testnet `LendingPool` reverts every deposit with `CALLER_NOT_AUTHORIZED`, including a real deposit from a plain account and all 74 deposit attempts by other users since Nov 2024. Not a simulation limit. |
 | 4 | Scheduled transfer on a 2-of-3 vault | **Yes.** Vault `0.0.11763105`: schedule stayed pending with the agent's signature and executed on the human co-signature. HashPack signing via WalletConnect is still to build in the dashboard. |
+| 5 | Simulate a SaucerSwap V2 liquidity add then remove, plus a price shock in between | **Yes, at the pool level.** `ProbeHarness` (`0.0.11763227`) mints directly at the WHBAR/USDC pool, optionally swaps 8 WHBAR, then burns and collects: 1.998 USDC + 1.337 WHBAR in, the same back (rounding only) without the shock, and position-vs-hold measured at the exit price with it (106–153 ms). Simulating through the position manager fails with `INVALID_NFT_ID`: the simulator doesn't reproduce an LP NFT mint followed by its transfer, while real mints on testnet succeed. |
 
 Hedera-specific lessons the engine must encode:
 - Accounts with an ECDSA alias must be addressed by that alias on the EVM side; the long-zero address fails with `INVALID_ALIAS_KEY`.
@@ -263,8 +264,10 @@ Hedera-specific lessons the engine must encode:
 - HTS calls from contracts are billed in gas at the USD-priced fee: one association needs ~4M gas at current testnet prices.
 - Simulations read mirror-node state, which lags consensus by a few seconds; re-simulate after recent setup.
 - The SDK's default max fee is too low at current HBAR prices; the client sets 100 HBAR.
+- SaucerSwap charges its LP mint fee ($0.05, from `factory.mintFee()` in tinycents) at the pool: less than the fee reverts with `MF()`, and anything above it is kept. Send the fee plus a tiny margin, recomputed from the hourly exchange rate just before minting.
+- LP probes run at the pool (`mint` / `burn` / `collect` with a `uniswapV3MintCallback`); real execution goes through the position manager and needs the LP NFT token (`0.0.1310436`) associated.
 
-**Decision:** a SaucerSwap V2 WHBAR/USDC liquidity position replaces Bonzo as the yield leg. Choosing the price range gives the Strategist a real decision, and the add-then-remove probe extends the round-trip check. SaucerSwap's Mothership (SAUCE → xSAUCE staking, 56 of the last 60 testnet stakes succeeded) is the fallback. Next spike: simulate mint → decrease liquidity → collect through `ProbeHarness`.
+**Decision:** a SaucerSwap V2 WHBAR/USDC liquidity position replaces Bonzo as the yield leg. Choosing the price range gives the Strategist a real decision, and the add-then-remove probe extends the round-trip check. SaucerSwap's Mothership (SAUCE → xSAUCE staking, 56 of the last 60 testnet stakes succeeded) is the fallback. The liquidity probe is proven (spike #5).
 
 ### Day 0: spike plan (as written before the run)
 
@@ -283,7 +286,7 @@ If 1 or 3 fail, simulation shrinks to static checks plus quotes, and Rino contin
 | 2 | Bootstrap script: vault, operating account, allowance, associations, HCS topic, harness funding | P0 | 0.5 day | Accounts, allowances, HTS, HCS |
 | 3 | Observer: balances, SaucerSwap quotes, pool state and LP positions, Pyth / Supra / Chainlink | P0 | 1 day | Mirror node, EVM reads |
 | 4 | `ProbeHarness` contract + mirror-node simulation client + receipt format (swap round trip done in the spike) | P0 | 1 day | EVM, mirror node |
-| 4b | LP probe: mint → decrease → collect; P1 price-shock variant for impermanent loss | P0 | 0.5 day | EVM, HTS NFTs |
+| 4b | LP probe at the pool: mint → burn → collect, with the price-shock variant (done in the spike; productionize) | P0 | 0.25 day | EVM |
 | 5 | Risk layers: static token checks, price sanity, verdicts, LLM critic | P0 | 1 day | Mirror node |
 | 6 | Strategist with structured output | P0 | 0.5 day | — |
 | 7 | Rino Agent Kit plugin (SaucerSwap swap + LP `BaseTool`s) and policies, including `SimulatedCallPolicy` | P0 | 1 day | EVM |
