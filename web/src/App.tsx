@@ -56,13 +56,16 @@ export function App() {
   return (
     <main className="mx-auto max-w-7xl space-y-4 p-4 md:p-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Rino <span className="text-zinc-500">· AI treasury committee</span>
-          </h1>
-          <p className="text-sm text-zinc-400">
-            {config.policy.name} on Hedera {config.network}. Agents propose, simulate and debate; humans co-sign big moves; every decision is on HCS.
-          </p>
+        <div className="flex items-center gap-3">
+          <img src="/icon-192.png" alt="" className="size-11 shrink-0" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Rino <span className="text-zinc-500">· AI treasury committee</span>
+            </h1>
+            <p className="text-sm text-zinc-400">
+              {config.policy.name} on Hedera {config.network}. Agents propose, simulate and debate; humans co-sign big moves; every decision is on HCS.
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" onClick={() => refresh(true)}>

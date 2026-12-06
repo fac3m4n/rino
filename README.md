@@ -1,3 +1,5 @@
+<img src="docs/assets/rino-logo.png" alt="Rino logo" width="96" />
+
 # Rino
 
 **An AI treasury committee for Hedera DAOs that rehearses every move before it signs.**
