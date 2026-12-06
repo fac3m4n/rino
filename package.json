@@ -18,6 +18,7 @@
     "web:dev": "npm --prefix web run dev",
     "web:build": "npm --prefix web run build",
     "cosign": "node --env-file=.env scripts/cosign.ts",
+    "register-agents": "node --env-file=.env scripts/register-agents.ts",
     "test": "node --test 'src/**/*.test.ts'",
     "typecheck": "tsc -p ."
   },

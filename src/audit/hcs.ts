@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { TopicMessageSubmitTransaction, type Client } from "@hiero-ledger/sdk";
+import { agentAids } from "../identity/agents.ts";
 import { requireEnv } from "../lib/hedera.ts";
 
 export type AuditMessage = { type: `rino.${string}.v1`; at: string } & Record<string, unknown>;
@@ -10,7 +11,9 @@ export type AuditMessage = { type: `rino.${string}.v1`; at: string } & Record<st
  */
 export async function postAudit(client: Client, message: AuditMessage): Promise<{ topicId: string; sequence: number; txId: string }> {
   const topicId = requireEnv("HCS_TOPIC_ID");
-  const response = await new TopicMessageSubmitTransaction().setTopicId(topicId).setMessage(JSON.stringify(message)).execute(client);
+  // Every message names the HCS-14 agent that produced it; actions on-chain are the Executor's.
+  const signed = "by" in message ? message : { ...message, by: { executor: agentAids().executor } };
+  const response = await new TopicMessageSubmitTransaction().setTopicId(topicId).setMessage(JSON.stringify(signed)).execute(client);
   const receipt = await response.getReceipt(client);
   return { topicId, sequence: Number(receipt.topicSequenceNumber), txId: response.transactionId.toString() };
 }

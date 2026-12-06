@@ -1,4 +1,5 @@
 import type { CommitteeResult } from "../committee.ts";
+import { agentAids } from "../identity/agents.ts";
 import type { AuditMessage } from "./hcs.ts";
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -19,6 +20,8 @@ export function decisionMessage({ snapshot, receipt, decision, decisionHash }: C
     strategist: chosen ? { action: chosen.action, options: decision.strategist.options.length, confidence: decision.strategist.confidence } : "supplied",
     critic: decision.critique ? { stance: decision.critique.stance, shrunkBy: decision.shrunkBy } : null,
     flags: receipt.checks.filter((c) => c.status !== "pass").map((c) => `${c.status}:${c.name}`),
-    why: clip(decision.strategist.rationale, 240),
+    why: clip(decision.strategist.rationale, 200),
+    // HCS-14 AIDs of the agents that decided; registered on this topic as rino.identity.v1.
+    by: (({ strategist, risk, critic }) => ({ strategist: chosen ? strategist : undefined, risk, critic: decision.critique ? critic : undefined }))(agentAids()),
   };
 }
