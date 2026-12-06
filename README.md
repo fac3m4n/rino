@@ -40,6 +40,7 @@ Every cycle (`npm run cycle`, or "Decide & act" in the dashboard):
 4. **Critic (LLM).** Reviews the proposal against the receipt and can `agree`, `shrink` (×0.1–0.9) or `deny`. Code clamps it so it can never loosen a decision; a shrunk move is re-simulated so the receipt matches what executes. Prompt: [`prompts/critic.md`](prompts/critic.md).
 5. **Execute.**
    - **Small move:** pull from the vault via the allowance, rebuild the SaucerSwap call with a fresh minimum output, simulate it from the operating account, execute only if the call hash matches the simulated one, return proceeds to the vault.
+   - **Liquidity:** pull HBAR and USDC, mint a WHBAR/USDC position through SaucerSwap's position manager, return unused funds; the LP NFT stays with the operating account.
    - **Large move:** create a scheduled vault transfer signed by the agent's key. It runs only after a human co-signs (HashPack in the dashboard). `settle` then re-checks prices and swaps, or returns the funds if the move no longer passes.
 6. **Audit.** Decision, approval and execution messages go to the HCS topic with hashes of the full snapshot, receipt and decision documents.
 
@@ -127,7 +128,8 @@ node scripts/fixtures/demo-actors.ts         # naive agent account + fake USDC
 - **Bonzo Lend** testnet deposits revert for everyone (`CALLER_NOT_AUTHORIZED`), so Rino's yield leg is SaucerSwap V2 liquidity instead.
 - **Simulation limits.** The probe harness must hold and be associated with every token it probes; large trades are rehearsed at a smaller size and the receipt says so. SaucerSwap's LP NFT mint can't be simulated, so liquidity is rehearsed at the pool directly.
 - **Demo fixtures are ours.** STICKY (15% fee, freeze key, renamed "Sticky Yield" for the demo), its pool, the fake USDC and the naive agent were created by this project to demonstrate traps safely.
-- **Not built yet:** executing liquidity moves (they're assessed and logged), x402 data purchases, HCS-14 agent identity.
+- **Liquidity execution** works for small moves ([position #574](https://hashscan.io/testnet/transaction/0.0.11763291@1796569468.876607182)); the position manager's NFT mint can't be simulated, so it relies on the pool-level rehearsal. The Critic has rejected tiny positions where SaucerSwap's ~1 HBAR mint fee would eat 22% of the deposit.
+- **Not built yet:** co-signed liquidity moves, x402 data purchases, HCS-14 agent identity.
 - **Lineage:** the simulate-before-signing idea comes from the author's earlier project [forked-reality](https://github.com/fac3m4n/forked-reality) (Ethereum Sepolia). Rino is new code built for this event.
 
 Full spec and spike results: [`HACKATHON-PRD.md`](HACKATHON-PRD.md).
