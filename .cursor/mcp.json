@@ -2,6 +2,9 @@
   "mcpServers": {
     "hedera-docs": {
       "url": "https://docs.hedera.com/mcp"
+    },
+    "saucerswap-docs": {
+      "url": "https://docs.saucerswap.finance/mcp"
     }
   }
 }
