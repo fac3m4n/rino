@@ -25,6 +25,16 @@ export function proposalSizeHbar(p: Proposal, snapshot: TreasurySnapshot): numbe
   return 0;
 }
 
+/** What the move pulls from the vault, per token, in smallest units (the LP mint fee is small and paid from the HBAR side). */
+export function vaultPull(p: Proposal): { hbar: bigint; usdc: bigint } {
+  if (p.kind === "swap") {
+    const tokenIn = resolveToken(p.tokenIn);
+    return { hbar: tokenIn === TOKENS.WHBAR.id ? BigInt(p.amountIn) : 0n, usdc: tokenIn === TOKENS.USDC.id ? BigInt(p.amountIn) : 0n };
+  }
+  if (p.kind === "add_liquidity") return { hbar: BigInt(p.amountHbar), usdc: BigInt(p.amountUsdc) };
+  return { hbar: 0n, usdc: 0n };
+}
+
 function tokensOf(p: Proposal): string[] {
   if (p.kind === "swap") return [...new Set([resolveToken(p.tokenIn), resolveToken(p.tokenOut)])];
   if (p.kind === "add_liquidity") return [TOKENS.WHBAR.id, TOKENS.USDC.id];
@@ -47,16 +57,17 @@ export async function assess(proposal: Proposal, snapshot: TreasurySnapshot, pol
   if (proposal.kind === "add_liquidity") checks.push(...(await evaluateAddLiquidity(proposal, snapshot, policy)));
 
   const size = proposalSizeHbar(proposal, snapshot);
-  const allowanceHbar = Number(snapshot.allowance.hbar) / 10 ** TOKENS.WHBAR.decimals;
-  const requiresHuman = size > policy.limits.autoExecuteMaxHbar || size > allowanceHbar;
+  const { hbar: needHbar, usdc: needUsdc } = vaultPull(proposal);
+  const overAllowance = needHbar > BigInt(snapshot.allowance.hbar) || needUsdc > BigInt(snapshot.allowance.usdc);
+  const requiresHuman = size > policy.limits.autoExecuteMaxHbar || overAllowance;
   if (proposal.kind !== "hold") {
     checks.push({
       layer: "limits",
       name: "execution_route",
       status: "pass",
       detail: requiresHuman
-        ? `Size ≈ ${size.toFixed(2)} HBAR exceeds the auto-execute cap (${policy.limits.autoExecuteMaxHbar} HBAR) or remaining allowance (${allowanceHbar} HBAR): needs a human co-signature`
-        : `Size ≈ ${size.toFixed(2)} HBAR is within the auto-execute cap and allowance`,
+        ? `Size ≈ ${size.toFixed(2)} HBAR ${overAllowance ? "needs more than the remaining allowance" : `exceeds the auto-execute cap (${policy.limits.autoExecuteMaxHbar} HBAR)`}: needs a human co-signature`
+        : `Size ≈ ${size.toFixed(2)} HBAR is within the auto-execute cap and the remaining allowance`,
     });
   }
 
