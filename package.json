@@ -14,6 +14,9 @@
     "build:abi": "node scripts/build-abi.ts",
     "cycle": "node --env-file=.env src/cycle.ts",
     "settle": "node --env-file=.env src/settle.ts",
+    "serve": "node --env-file=.env src/server.ts",
+    "web:dev": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
     "cosign": "node --env-file=.env scripts/cosign.ts",
     "test": "node --test 'src/**/*.test.ts'",
     "typecheck": "tsc -p ."
