@@ -62,7 +62,7 @@ export async function readPyth(pair: keyof typeof ORACLES.pyth.feeds): Promise<O
     const res = await fetch(`${ORACLES.pyth.hermes}/v2/updates/price/latest?ids[]=${ORACLES.pyth.feeds[pair]}&parsed=true`, {
       headers: { authorization: `Bearer ${apiKey}` },
     });
-    if (!res.ok) return failed("pyth", pair, `Hermes HTTP ${res.status}`);
+    if (!res.ok) return failed("pyth", pair, `Hermes HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const body = (await res.json()) as { parsed: { price: { price: string; conf: string; expo: number; publish_time: number } }[] };
     const p = body.parsed[0].price;
     const price = Number(p.price) * 10 ** p.expo;
