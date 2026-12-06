@@ -247,7 +247,25 @@ Estimates for the hackathon demo period and a modest pilot; not citable projecti
 
 ## 7. Execution plan
 
-### Day 0: spike (half a day, before committing)
+### Day 0 spike results (6 Dec 2026, scripts in `scripts/spike/`)
+
+| # | Question | Result |
+|---|---|---|
+| 1 | Can we simulate a SaucerSwap V2 swap plus sell-back through the mirror node? | **Yes.** `ProbeHarness` (`0.0.11763039`) round trip of 5 WHBAR → USDC → WHBAR returned 4.970 WHBAR (0.599% loss, two 0.3% fees) in 253 ms. Non-owner callers get `NotOwner`. |
+| 2 | Does simulation apply HTS custom fees? | **Yes.** STICKY (`0.0.11763094`, 15% fractional fee, freeze key): a simulated 100-token transfer credits 85. Fee-skimming tokens are caught by simulation alone. |
+| 3 | Bonzo deposit then withdraw | **Blocked.** Bonzo's testnet `LendingPool` reverts every deposit with `CALLER_NOT_AUTHORIZED`, including a real deposit from a plain account and all 74 deposit attempts by other users since Nov 2024. Not a simulation limit. |
+| 4 | Scheduled transfer on a 2-of-3 vault | **Yes.** Vault `0.0.11763105`: schedule stayed pending with the agent's signature and executed on the human co-signature. HashPack signing via WalletConnect is still to build in the dashboard. |
+
+Hedera-specific lessons the engine must encode:
+- Accounts with an ECDSA alias must be addressed by that alias on the EVM side; the long-zero address fails with `INVALID_ALIAS_KEY`.
+- Contract-initiated transfers don't auto-associate the recipient; associate first.
+- HTS calls from contracts are billed in gas at the USD-priced fee: one association needs ~4M gas at current testnet prices.
+- Simulations read mirror-node state, which lags consensus by a few seconds; re-simulate after recent setup.
+- The SDK's default max fee is too low at current HBAR prices; the client sets 100 HBAR.
+
+**Open decision:** replace Bonzo as the yield venue. Candidates verified active on testnet: SaucerSwap's Mothership (SAUCE → xSAUCE staking, 56 of the last 60 stakes succeeded) or a SaucerSwap V2 WHBAR/USDC liquidity position. Bonzo can stay as a read-only rate source.
+
+### Day 0: spike plan (as written before the run)
 
 1. Deploy `ProbeHarness`, fund and associate it, and simulate a SaucerSwap V2 swap plus sell-back through the mirror node.
 2. Create an HTS token with a fractional fee and check whether the simulation reflects it.
