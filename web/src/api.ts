@@ -65,6 +65,12 @@ export type Approval = {
   preview: { verdict: string; requiresHuman: boolean; expectedOut: string | null; exitReturn: string | null; exitScaled: boolean; checks: Check[] } | null;
 };
 
+export type NaiveStep = { step: string; ok: boolean; detail: string; url?: string };
+export type SideBySide = {
+  rino: CycleResponse;
+  naive: { decision: { execute: boolean; reasoning: string }; steps: NaiveStep[]; stuck: { tokenId: string; amount: string } | null };
+};
+
 export type TimelineEntry = { sequence: number; consensusAt: string; chunks: number; url: string; body: Record<string, unknown> | null; raw?: string };
 export type SettleOutcome = { scheduleId: string; status: string; detail: string; links: Link[] };
 
@@ -84,6 +90,7 @@ export const api = {
   receipt: (hash: string) => request<Receipt>(`/api/artifacts/receipts/${hash}`),
   cycle: (body: { execute?: boolean; post?: boolean; proposal?: string }) => request<CycleResponse>("/api/cycle", { method: "POST", body: JSON.stringify(body) }),
   settle: () => request<SettleOutcome[]>("/api/settle", { method: "POST" }),
+  sideBySide: (proposal: string) => request<SideBySide>("/api/demo/side-by-side", { method: "POST", body: JSON.stringify({ proposal }) }),
   signTransaction: (scheduleId: string, accountId: string) =>
     request<{ transaction: string; expectedSigner: string }>(`/api/approvals/${scheduleId}/sign-transaction`, { method: "POST", body: JSON.stringify({ accountId }) }),
 };

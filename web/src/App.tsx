@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Approval, type Config, type Snapshot, type TimelineEntry } from "./api";
 import { Approvals } from "./components/Approvals";
 import { Controls } from "./components/Controls";
+import { SideBySide } from "./components/SideBySide";
 import { Timeline } from "./components/Timeline";
 import { Treasury } from "./components/Treasury";
 import { Button } from "./components/ui";
@@ -82,6 +83,7 @@ export function App() {
 
       <Treasury snapshot={snapshot} config={config} />
       <Approvals approvals={approvals} wallet={wallet} account={account} onChanged={() => refresh(true)} />
+      <SideBySide proposals={config.demoProposals} onRan={() => refresh(true)} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Controls demoProposals={config.demoProposals} onRan={() => refresh(true)} />
         <Timeline entries={timeline} topicId={config.topicId} />

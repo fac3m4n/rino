@@ -47,6 +47,16 @@ function Summary({ body, swap }: { body: Body; swap?: SwapRef }) {
       </span>
     );
   }
+  if (type === "rino.demo.naive.v1") {
+    const naive = body.naive as { steps: string[]; stuck: { amount: string } | null };
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        <Badge tone="red">demo: naive agent</Badge>
+        <span className="text-zinc-300">{naive.steps.join(", ")}</span>
+        {naive.stuck && <span className="text-rose-300">stuck with {(Number(naive.stuck.amount) / 1e6).toLocaleString()} tokens</span>}
+      </span>
+    );
+  }
   return <span className="text-zinc-400">{type}</span>;
 }
 
