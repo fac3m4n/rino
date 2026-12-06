@@ -20,8 +20,9 @@ broadcast/
 artifacts/
 typechain-types/
 
-# Runtime state (premium baseline, caches)
+# Runtime state (premium baseline, caches) and deploy output
 data/
+.vercel/
 
 # Local backups and OS files
 skills-backup-*.tar.gz

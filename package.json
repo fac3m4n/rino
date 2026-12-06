@@ -17,6 +17,8 @@
     "serve": "node --env-file=.env src/server.ts",
     "web:dev": "npm --prefix web run dev",
     "web:build": "npm --prefix web run build",
+    "build:vercel": "node scripts/build-vercel.ts",
+    "vercel:env": "node --env-file=.env scripts/vercel-env.ts",
     "cosign": "node --env-file=.env scripts/cosign.ts",
     "register-agents": "node --env-file=.env scripts/register-agents.ts",
     "test": "node --test 'src/**/*.test.ts'",
@@ -31,6 +33,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "solc": "^0.8.28",
     "typescript": "^5.9.3"
   }
