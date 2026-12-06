@@ -12,6 +12,7 @@ import { runNaive } from "../naive.ts";
 import { observe, type TreasurySnapshot } from "../observer/snapshot.ts";
 import { loadPolicy } from "../policy.ts";
 import { assess } from "../risk/assess.ts";
+import { fetchToken, type MirrorToken, resolveToken } from "../risk/tokens.ts";
 import type { Proposal } from "../risk/types.ts";
 
 const WEB_DIST = "web/dist";
@@ -67,6 +68,28 @@ async function artifact(kind: "decisions" | "receipts", hash: string): Promise<u
 
 function demoProposals(): string[] {
   return existsSync("demo/proposals") ? readdirSync("demo/proposals").filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, "")) : [];
+}
+
+const readProposal = (name: string) => JSON.parse(readFileSync(`demo/proposals/${name}.json`, "utf8")) as Proposal;
+
+type TokenLabel = { symbol: string; name: string; decimals: number; allowlisted: boolean };
+const tokenLabels = new Map<string, TokenLabel>();
+
+/** Display labels for the allowlist and every token a demo proposal touches. Names are display data only. */
+async function knownTokens(): Promise<Record<string, TokenLabel>> {
+  const { allowlist } = loadPolicy();
+  const ids = new Set(Object.keys(allowlist));
+  for (const name of demoProposals()) {
+    const p = readProposal(name);
+    if (p.kind === "swap") for (const ref of [p.tokenIn, p.tokenOut]) ids.add(resolveToken(ref));
+  }
+  await Promise.all(
+    [...ids].filter((id) => !tokenLabels.has(id)).map(async (id) => {
+      const t = (await fetchToken(id).catch(() => null)) as (MirrorToken & { decimals?: string }) | null;
+      if (t) tokenLabels.set(id, { symbol: t.symbol, name: t.name, decimals: Number(t.decimals ?? 0), allowlisted: id in allowlist });
+    }),
+  );
+  return Object.fromEntries([...ids].flatMap((id) => (tokenLabels.has(id) ? [[id, tokenLabels.get(id)!]] : [])));
 }
 
 let busy = false;
@@ -132,6 +155,8 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       harnessId: requireEnv("HARNESS_CONTRACT_ID"),
       policy: loadPolicy(),
       demoProposals: demoProposals(),
+      proposals: Object.fromEntries(demoProposals().map((name) => [name, readProposal(name)])),
+      tokens: await knownTokens(),
       agents: agentIdentities().map((a) => ({ ...a, skillNames: a.canonical.skills.map((s) => SKILL_NAMES[s] ?? String(s)) })),
     });
   }
@@ -165,7 +190,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let proposal: Proposal | undefined;
     if (typeof body.proposal === "string") {
       if (!demoProposals().includes(body.proposal)) return send(res, 400, { error: "Unknown demo proposal" });
-      proposal = JSON.parse(readFileSync(`demo/proposals/${body.proposal}.json`, "utf8")) as Proposal;
+      proposal = readProposal(body.proposal);
     }
     const outcome = await exclusive(() => runCycle({ post: Boolean(body.post) || Boolean(body.execute), execute: Boolean(body.execute), proposal }));
     snapshotCache = null;
@@ -176,7 +201,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     requireAdmin(req);
     const body = await readBody(req);
     if (typeof body.proposal !== "string" || !demoProposals().includes(body.proposal)) return send(res, 400, { error: "Unknown demo proposal" });
-    const proposal = JSON.parse(readFileSync(`demo/proposals/${body.proposal}.json`, "utf8")) as Proposal;
+    const proposal = readProposal(body.proposal);
     const { rino, naive } = await exclusive(async () => {
       const rinoOutcome = await runCycle({ execute: true, proposal });
       const naiveOutcome = await runNaive(proposal);
