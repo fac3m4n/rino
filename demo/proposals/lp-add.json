@@ -1,7 +1,7 @@
 {
   "kind": "add_liquidity",
-  "amountHbar": "300000000",
-  "amountUsdc": "2000000",
-  "rangePct": 5,
-  "rationale": "Put idle HBAR and USDC to work as WHBAR/USDC liquidity in a ±5% range."
+  "amountHbar": "800000000",
+  "amountUsdc": "11000000",
+  "rangePct": 10,
+  "rationale": "Put idle HBAR and USDC to work as WHBAR/USDC liquidity in a ±10% range; at this size the ~1 HBAR mint fee is about 6% of the deposit."
 }

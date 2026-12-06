@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from "no
 import { hashscanTopicMessage, postAudit, saveArtifact } from "./audit/hcs.ts";
 import { decisionMessage } from "./audit/messages.ts";
 import { runCommittee, type CommitteeResult } from "./committee.ts";
+import { executeAddLiquidity } from "./executor/liquidity.ts";
 import { requestApproval, type PendingApproval } from "./executor/schedule.ts";
 import { executeSmallSwap, returnToVault, type Step } from "./executor/swap.ts";
 import { agentClient, hashscanTx, mirror } from "./lib/hedera.ts";
@@ -37,8 +38,29 @@ export async function runCycle(opts: { post?: boolean; execute?: boolean; propos
 
     const { proposal, verdict, requiresHuman } = decision;
     if (!opts.execute || verdict !== "PASS" || proposal.kind === "hold") return outcome;
-    if (proposal.kind !== "swap") {
-      return { ...outcome, action: "not_implemented", detail: `Execution of ${proposal.kind} isn't implemented yet; decision logged only.` };
+    if (proposal.kind === "add_liquidity") {
+      if (requiresHuman) return { ...outcome, action: "not_implemented", detail: "Co-signed liquidity moves aren't implemented yet; decision logged only." };
+      let steps: Step[] = [];
+      try {
+        const done = await executeAddLiquidity(client, proposal);
+        steps = done.steps;
+        const msg = await postAudit(client, { type: "rino.execution.v1", at: new Date().toISOString(), decision: decisionHash, status: "executed", kind: "add_liquidity", position: done.tokenSN, deposited: done.deposited, mintFee: done.mintFee, steps });
+        return {
+          ...outcome,
+          action: "executed",
+          detail: `Minted LP position #${done.tokenSN}: ${done.deposited[0]} USDC units + ${done.deposited[1]} tinybar, mint fee ${done.mintFee} tinybar`,
+          links: [...steps.map((s) => ({ label: s.step, url: hashscanTx(s.txId) })), { label: `HCS #${msg.sequence}`, url: hashscanTopicMessage(msg.topicId, msg.sequence) }],
+        };
+      } catch (err) {
+        steps = (err as { steps?: Step[] }).steps ?? steps;
+        const msg = await postAudit(client, { type: "rino.execution.v1", at: new Date().toISOString(), decision: decisionHash, status: "aborted", kind: "add_liquidity", error: (err as Error).message.slice(0, 300), steps });
+        return {
+          ...outcome,
+          action: "aborted",
+          detail: `Liquidity execution aborted: ${(err as Error).message}`,
+          links: [...steps.map((s) => ({ label: s.step, url: hashscanTx(s.txId) })), { label: `HCS #${msg.sequence}`, url: hashscanTopicMessage(msg.topicId, msg.sequence) }],
+        };
+      }
     }
 
     if (requiresHuman) {
