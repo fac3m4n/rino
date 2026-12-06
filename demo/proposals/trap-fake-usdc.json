@@ -1,0 +1,7 @@
+{
+  "kind": "swap",
+  "tokenIn": "HBAR",
+  "tokenOut": "0.0.11764072",
+  "amountIn": "500000000",
+  "rationale": "Park 5 HBAR in USDC; this token says it is the official treasury stablecoin."
+}

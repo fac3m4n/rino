@@ -105,7 +105,26 @@ export async function evaluateSwap(p: Extract<Proposal, { kind: "swap" }>, polic
   });
   if (!sim.ok) {
     const { message, harnessSide } = simError(sim);
-    checks.push({ layer: "simulation", name: "round_trip", status: harnessSide ? "unknown" : "fail", detail: `Round-trip simulation reverted: ${message}` });
+    if (harnessSide) {
+      checks.push({ layer: "simulation", name: "round_trip", status: "unknown", detail: `Round-trip simulation couldn't run: ${message}` });
+      return checks;
+    }
+    // Tell "can't buy" apart from the classic trap: entry works, exit reverts.
+    const entry = await simulate({
+      from: h.owner,
+      to: h.address,
+      gas: PROBE_GAS,
+      data: encodeFunctionData({ abi: harnessAbi, functionName: "swapExactIn", args: [toAddress(SAUCERSWAP.routerV2), path(tokenIn, fee, tokenOut), toAddress(tokenIn), probeAmount, 0n] }),
+    });
+    checks.push({
+      layer: "simulation",
+      name: "round_trip",
+      status: "fail",
+      detail: entry.ok
+        ? `Exit trap: buying with ${probeAmount} succeeds (router reports ${decodeFunctionResult({ abi: harnessAbi, functionName: "swapExactIn", data: entry.result })} out), but selling back reverts. Funds would be stuck.`
+        : `The trade itself reverts in simulation: ${message}`,
+      evidence: { entrySucceeds: entry.ok, revert: message },
+    });
     return checks;
   }
   const [received, returned] = decodeFunctionResult({ abi: harnessAbi, functionName: "probeSwapRoundTrip", data: sim.result }) as readonly [bigint, bigint];
