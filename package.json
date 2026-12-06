@@ -7,7 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "create-signer": "node --env-file=.env scripts/create-signer-account.ts"
+    "create-signer": "node --env-file=.env scripts/create-signer-account.ts",
+    "bootstrap": "node --env-file=.env scripts/bootstrap.ts"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "^2.91.0",

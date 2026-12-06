@@ -9,13 +9,13 @@ type Schedule = { executed_timestamp: string | null; signatures: unknown[]; dele
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 try {
-  let vaultId = process.env.VAULT_ACCOUNT_ID;
+  let vaultId = process.env.SPIKE_VAULT_ACCOUNT_ID;
   if (!vaultId) {
     // 2-of-3: agent (operator) + human signer + a spare recovery key.
     const vaultKey = new KeyList([operatorKey().publicKey, signerKey.publicKey, PrivateKey.generateECDSA().publicKey], 2);
     const create = await new AccountCreateTransaction().setKeyWithoutAlias(vaultKey).setInitialBalance(new Hbar(5)).setAccountMemo("rino vault (2-of-3)").execute(client);
     vaultId = (await create.getReceipt(client)).accountId!.toString();
-    setEnvValues({ VAULT_ACCOUNT_ID: vaultId });
+    setEnvValues({ SPIKE_VAULT_ACCOUNT_ID: vaultId });
     console.log(`Created 2-of-3 vault ${vaultId} with 5 HBAR (${hashscanTx(create.transactionId.toString())})`);
   }
 

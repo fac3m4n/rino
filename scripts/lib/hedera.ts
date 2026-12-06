@@ -1,6 +1,11 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { Client, ContractExecuteTransaction, Hbar, PrivateKey } from "@hiero-ledger/sdk";
 import type { Hex } from "viem";
+
+// Scripts write IDs back to .env, so it must win over variables inherited from the shell
+// (`node --env-file` never overrides those).
+if (existsSync(".env")) Object.assign(process.env, parseEnv(readFileSync(".env", "utf8")));
 
 export const MIRROR = process.env.MIRROR_NODE_URL ?? "https://testnet.mirrornode.hedera.com";
 
@@ -78,6 +83,17 @@ export function setEnvValues(values: Record<string, string>, path = ".env"): voi
 
 export function hashscanTx(txId: string): string {
   return `https://hashscan.io/testnet/transaction/${txId}`;
+}
+
+/** Poll until the mirror node has indexed an entity (it lags consensus by a few seconds). */
+export async function waitForMirror<T>(path: string, timeoutMs = 30_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const res = await fetch(`${MIRROR}${path}`);
+    if (res.ok) return (await res.json()) as T;
+    if (Date.now() > deadline) throw new Error(`Mirror node never returned ${path} (HTTP ${res.status})`);
+    await new Promise((r) => setTimeout(r, 2000));
+  }
 }
 
 export async function mirror<T>(path: string): Promise<T> {
