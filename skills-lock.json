@@ -133,6 +133,13 @@
       "source": "alirezarezvani/claude-skills",
       "sourceType": "github"
     },
+    "migrate-radix-to-base": {
+      "commit": "e4734c7c1a09272e5fad0713cee2b35979eedad4",
+      "computedHash": "7644de21e9aa533904def58c30f809ae6574c3cabc6396ab8b03dee751e8ffbe",
+      "skillPath": "skills/migrate-radix-to-base/SKILL.md",
+      "source": "shadcn-ui/ui",
+      "sourceType": "github"
+    },
     "observability-designer": {
       "commit": "40b19f35dbeb989f87fae219f700cbc7af635a61",
       "computedHash": "0600d8214478ac06b6172d41a0c98d86d53edb2af96cd8b3e69ccda09dd69456",
@@ -208,6 +215,13 @@
       "computedHash": "264b39fd72d14b92d026b6d8c138eb11342d3a4ecce98c1a6cb40f4c76681989",
       "skillPath": "productivity/handoff/skills/session-handoff/SKILL.md",
       "source": "alirezarezvani/claude-skills",
+      "sourceType": "github"
+    },
+    "shadcn": {
+      "commit": "e4734c7c1a09272e5fad0713cee2b35979eedad4",
+      "computedHash": "4dee4ec2edcaf15a52f1a9288e35695376dfebc601a942277a96fa4eb40f1ef9",
+      "skillPath": "skills/shadcn/SKILL.md",
+      "source": "shadcn-ui/ui",
       "sourceType": "github"
     },
     "ship-gate": {

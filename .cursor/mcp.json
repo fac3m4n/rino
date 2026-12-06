@@ -5,6 +5,10 @@
     },
     "saucerswap-docs": {
       "url": "https://docs.saucerswap.finance/mcp"
+    },
+    "shadcn": {
+      "command": "npx",
+      "args": ["shadcn@latest", "mcp"]
     }
   }
 }
