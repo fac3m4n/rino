@@ -6,6 +6,8 @@ A Strategist proposes, a Risk agent replays the exact transaction (and the way b
 
 Built for ETHGlobal Agentic Markets, Hedera track **🧠 Smartest DeFi Agent**. Runs on Hedera testnet.
 
+**Live dashboard: [rino-nine.vercel.app](https://rino-nine.vercel.app)**. Treasury state, agent identities, approvals and the HCS audit trail are public. Running the committee or the trap demo spends testnet funds and asks for an admin token.
+
 > **Why it matters.** In July 2026 Bonzo Lend's mainnet was drained after a forged oracle price was accepted. The contracts worked; the input was wrong. Treasury agents that act on a single check inherit that risk. Rino checks prices against several oracles, simulates the exact call, and refuses trades it can't exit.
 
 ---
@@ -113,6 +115,18 @@ node scripts/spike/04-custom-fee-sim.ts      # STICKY: 15% fee + freeze key
 node scripts/fixtures/sticky-pool.ts         # WHBAR/STICKY pool
 node scripts/fixtures/demo-actors.ts         # naive agent account + fake USDC
 ```
+
+### Deploy to Vercel
+
+The API is stateless (decision documents and pending approvals are read back from HCS), so it runs as one Vercel function next to the static dashboard:
+
+```sh
+vercel login && vercel link --yes --project rino
+npm run vercel:env                                  # copies runtime config; never uploads the operator or signer keys
+npm run build:vercel && vercel deploy --prebuilt --prod
+```
+
+`vercel:env` generates an `ADMIN_TOKEN` (saved locally as `VERCEL_ADMIN_TOKEN`) that the dashboard asks for before spending actions.
 
 ### Commands
 
