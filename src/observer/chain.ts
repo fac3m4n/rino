@@ -48,6 +48,39 @@ const quoterAbi = parseAbi([
   "function quoteExactInput(bytes path, uint256 amountIn) returns (uint256 amountOut, uint160[] sqrtPriceX96AfterList, uint32[] initializedTicksCrossedList, uint256 gasEstimate)",
 ]);
 
+export type SizedQuote = { side: "sell_hbar" | "buy_hbar"; amountIn: number; amountOut: number; costVsMidBps: number; priceImpactBps: number };
+
+/**
+ * Quotes at the sizes the Strategist is likely to consider. `priceImpactBps` is measured against a tiny
+ * reference trade (the same way the risk policy caps it); `costVsMidBps` also includes the pool fee.
+ */
+export async function readSizedQuotes(side: SizedQuote["side"], amounts: number[], midUsdcPerHbar: number): Promise<SizedQuote[]> {
+  const [inToken, outToken] = side === "sell_hbar" ? [TOKENS.WHBAR, TOKENS.USDC] : [TOKENS.USDC, TOKENS.WHBAR];
+  const route = encodePacked(["address", "uint24", "address"], [toAddress(inToken.id), POOL.fee, toAddress(outToken.id)]);
+  const quote = async (amount: number) => {
+    const units = BigInt(Math.floor(amount * 10 ** inToken.decimals));
+    const sim = await simulate({ to: toAddress(SAUCERSWAP.quoterV2), data: encodeFunctionData({ abi: quoterAbi, functionName: "quoteExactInput", args: [route, units] }) });
+    if (!sim.ok) throw new Error(`Quote failed: HTTP ${sim.status}`);
+    return Number(decodeFunctionResult({ abi: quoterAbi, functionName: "quoteExactInput", data: sim.result })[0]) / 10 ** outToken.decimals;
+  };
+  const referenceIn = side === "sell_hbar" ? 0.1 : 0.1 * midUsdcPerHbar;
+  const referenceRate = (await quote(referenceIn)) / referenceIn;
+  const midRate = side === "sell_hbar" ? midUsdcPerHbar : 1 / midUsdcPerHbar;
+  return Promise.all(
+    amounts.map(async (amountIn) => {
+      const amountOut = await quote(amountIn);
+      const rate = amountOut / amountIn;
+      return {
+        side,
+        amountIn,
+        amountOut: Math.round(amountOut * 1e6) / 1e6,
+        costVsMidBps: Math.round((1 - rate / midRate) * 10_000),
+        priceImpactBps: Math.round((1 - rate / referenceRate) * 10_000),
+      };
+    }),
+  );
+}
+
 /** Quote both directions through QuoterV2; impact is measured against the pool mid price. */
 export async function readQuotes(midUsdcPerHbar: number, hbarIn: bigint, usdcIn: bigint): Promise<Quote[]> {
   const whbar = toAddress(TOKENS.WHBAR.id);
@@ -55,7 +88,7 @@ export async function readQuotes(midUsdcPerHbar: number, hbarIn: bigint, usdcIn:
   const quote = async (path: `0x${string}`, amountIn: bigint) => {
     const sim = await simulate({ to: toAddress(SAUCERSWAP.quoterV2), data: encodeFunctionData({ abi: quoterAbi, functionName: "quoteExactInput", args: [path, amountIn] }) });
     if (!sim.ok) throw new Error(`Quote failed: HTTP ${sim.status}`);
-    return (decodeFunctionResult({ abi: quoterAbi, functionName: "quoteExactInput", data: sim.result }) as readonly [bigint])[0];
+    return decodeFunctionResult({ abi: quoterAbi, functionName: "quoteExactInput", data: sim.result })[0];
   };
   const [usdcOut, whbarOut] = await Promise.all([
     quote(encodePacked(["address", "uint24", "address"], [whbar, POOL.fee, usdc]), hbarIn),

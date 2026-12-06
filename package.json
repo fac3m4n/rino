@@ -12,13 +12,20 @@
     "observe": "node --env-file=.env src/observe.ts",
     "assess": "node --env-file=.env src/assess.ts",
     "build:abi": "node scripts/build-abi.ts",
-    "test": "node --test 'src/**/*.test.ts'"
+    "cycle": "node --env-file=.env src/cycle.ts",
+    "test": "node --test 'src/**/*.test.ts'",
+    "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.130",
     "@hiero-ledger/sdk": "^2.91.0",
-    "viem": "^2.58.10"
+    "ai": "^7.1.1",
+    "viem": "^2.58.10",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "solc": "^0.8.28"
+    "@types/node": "^26.6.11",
+    "solc": "^0.8.28",
+    "typescript": "^5.9.3"
   }
 }
