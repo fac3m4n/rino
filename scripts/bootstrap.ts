@@ -8,7 +8,7 @@ import {
   TokenAssociateTransaction,
   TopicCreateTransaction,
 } from "@hiero-ledger/sdk";
-import { SAUCERSWAP, hashscanTx, operatorClient, operatorKey, requireEnv, setEnvValues, waitForMirror } from "./lib/hedera.ts";
+import { SAUCERSWAP, hashscanTx, operatorClient, operatorKey, requireEnv, setEnvValues, waitForMirror } from "../src/lib/hedera.ts";
 
 const USDC = "0.0.5449";
 const LP_NFT = "0.0.1310436";

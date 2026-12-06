@@ -1,7 +1,7 @@
 import { CustomFractionalFee, PrivateKey, TokenAssociateTransaction, TokenCreateTransaction, TransferTransaction } from "@hiero-ledger/sdk";
 import { decodeFunctionResult, encodeFunctionData, type Hex } from "viem";
-import { compile } from "../lib/compile.ts";
-import { MIRROR, execute, hashscanTx, operatorClient, operatorKey, requireEnv, setEnvValues, simulate, toAddress } from "../lib/hedera.ts";
+import { compile } from "../../src/lib/compile.ts";
+import { MIRROR, execute, hashscanTx, operatorClient, operatorKey, requireEnv, setEnvValues, simulate, toAddress } from "../../src/lib/hedera.ts";
 
 const client = operatorClient();
 const operatorId = requireEnv("HEDERA_ACCOUNT_ID");

@@ -1,5 +1,5 @@
 import { decodeFunctionResult, encodeFunctionData, encodePacked, parseAbi, type Hex } from "viem";
-import { BONZO, SAUCERSWAP, simulate, toAddress, toEntityId } from "../lib/hedera.ts";
+import { BONZO, SAUCERSWAP, simulate, toAddress, toEntityId } from "../../src/lib/hedera.ts";
 
 const dataProviderAbi = parseAbi(["function getAllReservesTokens() view returns ((string symbol, address tokenAddress)[])"]);
 const factoryAbi = parseAbi(["function getPool(address, address, uint24) view returns (address)"]);

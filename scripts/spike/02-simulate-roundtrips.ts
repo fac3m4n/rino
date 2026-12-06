@@ -1,6 +1,6 @@
 import { decodeErrorResult, decodeFunctionResult, encodeFunctionData, encodePacked, type Hex } from "viem";
-import { compile } from "../lib/compile.ts";
-import { BONZO, SAUCERSWAP, requireEnv, simulate, toAddress } from "../lib/hedera.ts";
+import { compile } from "../../src/lib/compile.ts";
+import { BONZO, SAUCERSWAP, requireEnv, simulate, toAddress } from "../../src/lib/hedera.ts";
 
 const USDC = toAddress("0.0.5449");
 const WHBAR = toAddress(SAUCERSWAP.whbarToken);

@@ -1,5 +1,5 @@
 import { AccountCreateTransaction, Hbar, KeyList, PrivateKey, ScheduleCreateTransaction, ScheduleSignTransaction, TransferTransaction } from "@hiero-ledger/sdk";
-import { hashscanTx, mirror, operatorClient, operatorKey, requireEnv, setEnvValues } from "../lib/hedera.ts";
+import { hashscanTx, mirror, operatorClient, operatorKey, requireEnv, setEnvValues } from "../../src/lib/hedera.ts";
 
 const client = operatorClient();
 const operatorId = requireEnv("HEDERA_ACCOUNT_ID");

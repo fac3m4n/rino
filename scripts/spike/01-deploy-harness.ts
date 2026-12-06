@@ -1,7 +1,7 @@
 import { ContractCreateFlow, TransferTransaction } from "@hiero-ledger/sdk";
 import { encodeFunctionData, encodePacked, parseAbi } from "viem";
-import { compile } from "../lib/compile.ts";
-import { SAUCERSWAP, execute, hashscanTx, mirror, operatorClient, requireEnv, setEnvValues, toAddress } from "../lib/hedera.ts";
+import { compile } from "../../src/lib/compile.ts";
+import { SAUCERSWAP, execute, hashscanTx, mirror, operatorClient, requireEnv, setEnvValues, toAddress } from "../../src/lib/hedera.ts";
 
 const USDC = "0.0.5449";
 const WHBAR_TO_HARNESS = 20;

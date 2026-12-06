@@ -1,6 +1,6 @@
 import { decodeFunctionResult, encodeFunctionData, encodePacked, parseAbi, type Hex } from "viem";
-import { compile } from "../lib/compile.ts";
-import { SAUCERSWAP, mirror, requireEnv, simulate, toAddress } from "../lib/hedera.ts";
+import { compile } from "../../src/lib/compile.ts";
+import { SAUCERSWAP, mirror, requireEnv, simulate, toAddress } from "../../src/lib/hedera.ts";
 
 const POOL = "0x914B98992d7eD602D1f5d9084ECe8160Fc0e741a" as Hex; // WHBAR/USDC 0.3%, token0 = USDC
 const USDC = toAddress("0.0.5449");

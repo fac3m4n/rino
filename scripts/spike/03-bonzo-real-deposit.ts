@@ -1,7 +1,7 @@
 import { AccountAllowanceApproveTransaction, TokenAssociateTransaction } from "@hiero-ledger/sdk";
 import { decodeErrorResult, encodeFunctionData, parseAbi, type Hex } from "viem";
-import { compile } from "../lib/compile.ts";
-import { BONZO, MIRROR, execute, hashscanTx, operatorClient, requireEnv, toAddress } from "../lib/hedera.ts";
+import { compile } from "../../src/lib/compile.ts";
+import { BONZO, MIRROR, execute, hashscanTx, operatorClient, requireEnv, toAddress } from "../../src/lib/hedera.ts";
 
 const USDC = "0.0.5449";
 const AMOUNT = 1_000_000n;
